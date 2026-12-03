@@ -4,21 +4,60 @@ Agent Chat Dots 是 Agent Chat Sol 的公开源码版本，可在自己的电脑
 
 [GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [版本发布与源码下载](https://github.com/crowluya/agent-chat-dots/releases)
 
-[快速开始](#快速开始) · [功能截图](#功能截图) · [版本与升级](#版本与升级) · [部署与兼容性](#托管与兼容性)
+[Tailscale 部署](#通过-tailscale-部署) · [仅本机使用](#仅本机使用) · [功能截图](#功能截图) · [版本与升级](#版本与升级)
 
-## 快速开始
+## 通过 Tailscale 部署
 
-安装 Git 和 Node.js 24 LTS。以下命令适用于 Windows、Linux 和 macOS。
+在 Windows、Linux 或 macOS 主机上运行 Dots，用 Tailscale Serve 提供仅限 Tailnet 的 HTTPS 入口。访问端也要接入同一个 Tailnet，并通过其访问规则获准访问对应主机和端口。[Tailscale Serve 官方说明](https://tailscale.com/docs/features/tailscale-serve)
+
+### 下载并构建
+
+在主机上安装 Git、Node.js 24 LTS 和 Tailscale，登录 Tailscale 后执行以下命令。
 
 ```sh
 git clone https://github.com/crowluya/agent-chat-dots.git
 cd agent-chat-dots
 npm ci
 npm run build
-npm start
 ```
 
-打开 `http://127.0.0.1:4481`。默认 Multica 上游为 `http://localhost:8080`。上游在其他地址时，复制 `.env.example` 为 `.env` 并修改 `MULTICA_UPSTREAM_URL`，再运行 `node --env-file=.env server/index.mjs`。使用自己的普通用户 PAT 或上游支持的邮箱验证码登录。浏览器使用 HttpOnly 会话 Cookie，应用在服务端加密保存上游凭据。重启后可恢复有效期内的登录。
+### 配置并启动 Dots
+
+复制 `.env.example` 为 `.env`。Windows PowerShell 用 `Copy-Item .env.example .env`，Linux 或 macOS 用 `cp .env.example .env`。将以下项目改为你的配置。
+
+```dotenv
+APP_MANAGEMENT_BACKEND=multica
+MULTICA_UPSTREAM_URL=http://127.0.0.1:8080
+APP_HOST=127.0.0.1
+PORT=4482
+APP_SECURE_COOKIES=true
+APP_HTTPS_ORIGIN=https://your-device.your-tailnet.ts.net:8446
+```
+
+`MULTICA_UPSTREAM_URL` 是 Dots 主机能访问的 Multica 地址。如果 Multica 在另一台设备上，填那台设备提供的后端地址。`APP_HTTPS_ORIGIN` 使用本机的 Tailscale 域名和下面选定的 HTTPS 端口。域名可在 `tailscale status --json` 的 `Self.DNSName` 中查到，填写时去掉域名末尾的点。
+
+```sh
+node --env-file=.env server/index.mjs
+```
+
+在主机上打开 `http://127.0.0.1:4482/readyz`。返回 `{"status":"ok"}` 后，保留运行中的终端，再开一个终端设置 HTTPS 入口。长期运行可按[部署指南](docs/deployment.md)交给系统托管。
+
+### 开启 HTTPS 并从其他设备访问
+
+先用 `tailscale serve status` 检查现有入口，选择空闲的 HTTPS 端口。示例用 `8446` 转发到 Dots 本机端口 `4482`。如果换了端口，记得同步调整 `.env` 中的配置。
+
+```sh
+tailscale serve --bg --https=8446 http://127.0.0.1:4482
+tailscale serve status
+```
+
+首次使用时，按 Tailscale 提示为 Tailnet 启用 HTTPS，再执行命令。从手机或另一台电脑打开命令输出的 HTTPS 地址，用你的 Multica 用户令牌或上游支持的邮箱验证码登录。打开「运行时」和「智能体」核对列表是否正常。
+
+Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入口和 `APP_DATA_DIR`。停用示例中的 Dots 入口可运行 `tailscale serve --https=8446 off`。[Serve 命令参考](https://tailscale.com/docs/reference/tailscale-cli/serve)
+
+## 仅本机使用
+
+完成[下载和构建](#下载并构建)后执行 `npm start`，打开 `http://127.0.0.1:4481`。默认 Multica 上游是 `http://localhost:8080`。如需使用其他上游，复制 `.env.example` 为 `.env`，修改 `MULTICA_UPSTREAM_URL` 后执行 `node --env-file=.env server/index.mjs`。使用自己的普通用户令牌或上游支持的邮箱验证码登录。
 
 ## 功能截图
 
