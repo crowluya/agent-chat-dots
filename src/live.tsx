@@ -147,7 +147,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
         <div className="login-mark">
           <Icon name="chat" size={52} />
         </div>
-        <h1>agent-chat-sol</h1>
+        <h1>Agent Chat Dots</h1>
         <p>{translate("把协作，放回对话里。")}</p>
         <div className="login-bubbles">
           <span>{translate("智能体 · 项目 · 任务")}</span>

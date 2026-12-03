@@ -856,7 +856,7 @@ export function RemoteDesktop({
               (control
                 ? translate("点击画面后可使用键鼠")
                 : translate("当前只读，可切换键鼠控制"))
-            : translate("连接由 agent-chat-sol 服务转接")}
+            : translate("连接由 Agent Chat Dots 服务转接")}
         </span>
       </footer>
     </aside>

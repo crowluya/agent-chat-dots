@@ -2934,7 +2934,7 @@ export function PrototypeApp() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "agent-chat-sol-demo-usage.csv";
+    link.download = "agent-chat-dots-demo-usage.csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     notify("已导出演示用量 CSV");
@@ -3836,7 +3836,7 @@ export function PrototypeApp() {
         <>
           <div className="info-banner">
             <Icon name="info" />
-            agent-chat-sol · 微信 PC 风格交互原型
+            Agent Chat Dots · 微信 PC 风格交互原型
           </div>
           <label>
             发送消息

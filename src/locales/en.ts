@@ -469,8 +469,8 @@ export const en: Record<
   点击画面后可使用键鼠: "Click the display to use keyboard and mouse",
   "当前只读，可切换键鼠控制":
     "View only; keyboard and mouse control can be enabled",
-  "连接由 agent-chat-sol 服务转接":
-    "Connection relayed through the agent-chat-sol server",
+  "连接由 Agent Chat Dots 服务转接":
+    "Connection relayed through the Agent Chat Dots server",
   亿: "hundred million",
   万: "ten thousand",
   等待日志内容: "Waiting for log content",
