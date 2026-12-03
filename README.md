@@ -61,7 +61,7 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 ## 功能截图
 
-以下截图来自 Agent Chat Dots 的实际 Web 界面，使用独立的本地演示工作区。运行时、智能体、聊天记录、接力状态、用量额度和补全建议均为测试数据。
+界面截图使用 Agent Chat Dots 的本地演示工作区。运行时、智能体、聊天记录、接力状态、用量额度和补全建议均为测试数据。
 
 ### 群聊
 
@@ -111,15 +111,28 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 ![按小时查看 Token 用量趋势](docs/images/token-usage.png)
 
-### AI 自动补全
-
-输入框根据当前会话推荐下一段内容。灰色建议出现后，电脑可按 `Tab`，手机可输入全角 `！` 接受。建议会进入草稿，发送由你确认。
-
-![输入框中的灰色补全建议及接受提示](docs/images/ai-autocomplete.png)
-
 ### 其他功能
 
 工作台可查看项目、事项和自动化。运行时文件面板可浏览目录和预览文件。外观支持深色模式和跟随系统。
+
+### 多语言界面
+
+支持简体中文和 English。在登录页或「账户与工作区」的语言下拉框中切换。当前浏览器会记住所选语言。
+
+![同一设置窗口的简体中文与英文界面对照](docs/images/language-settings.png)
+
+### 配置 DeepSeek 自动补全
+
+在 Dots 主机的 `.env` 中填写下图的三项配置。如果用系统服务托管，则修改安装时使用的配置文件。将 `DEEPSEEK_API_KEY` 设为你的 DeepSeek API Key，并用下列字段限定可使用补全的 Multica 用户和工作区。
+
+![服务端 DeepSeek 自动补全配置示意，全部为占位值](docs/images/deepseek-config.png)
+
+- `APP_QUOTA_USER_ID` 填 Multica 的用户 UUID。运行 `multica workspace member list --output json`，按该用户的邮箱找到 `user_id`。
+- `APP_QUOTA_WORKSPACE_IDS` 填工作区 UUID，可用英文逗号分隔多个。运行 `multica workspace get --output json`，读取工作区的 `id`。
+
+保存配置后重启 Dots。用对应用户登录并打开已配置的工作区，在聊天输入框启用「AI 自动补全」。建议根据草稿和当前会话的近期消息生成。灰色建议出现后，电脑按 `Tab` 或手机输入全角 `！` 即可填入草稿，确认后再发送。
+
+![输入框中的灰色补全建议及接受提示](docs/images/ai-autocomplete.png)
 
 ## 版本与升级
 
