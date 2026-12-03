@@ -1,12 +1,16 @@
-# Agent Chat Sol
+# Agent Chat Dots
 
 自托管的智能体聊天与协作 Web 客户端。接入 Multica 后可以使用单聊、协作群、任务和附件。可选接入 Orca 的原生会话和 Bot。也可以选择 Paperclip 作为事项管理后端。
 
+[GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [版本发布与源码下载](https://github.com/crowluya/agent-chat-dots/releases)
+
 ## 快速开始
 
-安装 Node.js 24 LTS。在 Windows、Linux 和 macOS 的项目目录运行：
+安装 Git 和 Node.js 24 LTS。以下命令适用于 Windows、Linux 和 macOS。
 
 ```sh
+git clone https://github.com/crowluya/agent-chat-dots.git
+cd agent-chat-dots
 npm ci
 npm run build
 npm start
@@ -17,18 +21,18 @@ npm start
 ## 托管与兼容性
 
 - 三平台安装、重启、健康检查、备份与回滚见 [部署指南](docs/deployment.md)。默认只监听本机。
-- Multica 已验证的后端版本见 `backend-lock.json`。其他版本显示兼容性提示，各功能根据上游接口实际结果处理。
-- Paperclip 接入范围是事项管理。选择方式见 `.env.example`。
+- Multica 已验证的后端版本见 [backend-lock.json](backend-lock.json)。其他版本显示兼容性提示，各功能根据上游接口实际结果处理。
+- Paperclip 接入范围是事项管理。选择方式见 [环境变量示例](.env.example)。
 - Orca 本机配对、电脑文件访问和部分运行时用量取决于主机和对应授权。功能范围见部署指南。
 - 开发、测试和原型构建见 [贡献指南](CONTRIBUTING.md)。
 
 ## 许可证
 
-Agent Chat Sol 代码采用 [MIT 许可证](LICENSE)。随项目分发的第三方素材和组件适用各自的许可证，详见 `public/licenses/`、`public/orca-mascots/LICENSE.txt` 和 `public/provider-icons/NOTICE.md`。
+Agent Chat Dots 代码采用 [MIT 许可证](LICENSE)。随项目分发的第三方素材和组件适用各自的许可证，详见 `public/licenses/`、`public/orca-mascots/LICENSE.txt` 和 `public/provider-icons/NOTICE.md`。
 
 ## Orca 单聊和 Bot 群聊
 
-在运行 Orca 的同一台 Mac 上，以 Orca 所在的系统账号运行 Agent Chat Sol。设置 `APP_ORCA_CONFIG` 指向该服务账号拥有、权限为 `0600` 的 JSON 文件。文件格式如下，ID 可从 Multica 用户与工作区数据、`orca project list --environment local --json` 获取。
+在运行 Orca 的同一台 Mac 上，以 Orca 所在的系统账号运行 Agent Chat Dots。设置 `APP_ORCA_CONFIG` 指向该服务账号拥有、权限为 `0600` 的 JSON 文件。文件格式如下，ID 可从 Multica 用户与工作区数据、`orca project list --environment local --json` 获取。
 
 ```json
 {
