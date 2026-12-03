@@ -1,10 +1,10 @@
 # Agent Chat Dots
 
-自托管的智能体聊天与协作 Web 客户端。接入 Multica 后可以使用单聊、协作群、任务和附件。可选接入 Orca 的原生会话和 Bot。也可以选择 Paperclip 作为事项管理后端。
+Agent Chat Dots 是 Agent Chat Sol 的公开源码版本，可在自己的电脑或服务器上运行。接入 Multica 后可以使用单聊、协作群、任务和附件。可选接入 Orca 的原生会话和 Bot，也可使用 Paperclip 管理事项。
 
 [GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [版本发布与源码下载](https://github.com/crowluya/agent-chat-dots/releases)
 
-[快速开始](#快速开始) · [功能截图](#功能截图) · [部署与兼容性](#托管与兼容性)
+[快速开始](#快速开始) · [功能截图](#功能截图) · [版本与升级](#版本与升级) · [部署与兼容性](#托管与兼容性)
 
 ## 快速开始
 
@@ -73,6 +73,22 @@ npm start
 ### 其他功能
 
 工作台可查看项目、事项和自动化。运行时文件面板可浏览目录和预览文件。外观支持深色模式和跟随系统。
+
+## 版本与升级
+
+[主分支](https://github.com/crowluya/agent-chat-dots/tree/main)提供最新公开源码、文档和截图。[v0.1.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.1.0)提供首发源码快照，可下载 ZIP 或 tar.gz。GitHub 上的新提交需要在你的主机上拉取、构建并重新启动服务才会生效。
+
+从 Git 主分支以前台方式运行时，先停止旧进程。要保留会话和配置，按[备份步骤](docs/deployment.md#备份升级与回滚)保存原来的应用数据和配置，然后在代码目录更新。
+
+```sh
+git pull --ff-only
+npm ci
+npm run build
+```
+
+再用原来的配置启动。若已通过系统服务托管，请按[部署指南](docs/deployment.md#备份升级与回滚)从新版本目录安装并验收。在默认配置下，`http://127.0.0.1:4481/readyz` 应返回 `{"status":"ok"}`，随后打开网页验证登录和聊天。
+
+如果要同时运行原来的 Sol 和 Dots，为两个实例分别分配监听端口（`PORT`）和独立的数据目录（`APP_DATA_DIR`），并使用独立的服务配置。原生托管脚本沿用旧版的服务标识，一套注册对应一个实例。
 
 ## 托管与兼容性
 
