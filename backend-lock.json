@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "provider": "multica",
+  "version": "v0.4.29",
+  "compatibleVersions": ["v0.7.0"],
+  "sourceRepository": "https://github.com/multica-ai/multica",
+  "sourceCommit": "c670e05490fa261f223852122cb25a2c30f3e64b",
+  "imageId": "sha256:ceae3b3a7b85c34632c2df23a3e0a43e561cd5d994492878d827de48308647d0",
+  "imageDigest": "ghcr.io/multica-ai/multica-backend@sha256:d7a11917ee768aabc2cab34e89b6897de1c45b321ca44a6c5e5e33e223276f66",
+  "observedAt": "2026-10-18T14:16:58.293273+00:00",
+  "scope": "Client compatibility and source baseline",
+  "versionDriftPolicy": "Version drift, missing versions and unavailable configuration generate advisory notices. API validation, workspace access checks and explicit execution intent still apply. Writes are never retried automatically."
+}

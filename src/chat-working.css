@@ -1,0 +1,184 @@
+@property --activity-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes activity-orbit {
+  to {
+    --activity-angle: 360deg;
+  }
+}
+@keyframes activity-wave {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.live-app .conversation.is-working > .avatar,
+.live-app .chat-header.is-working > .avatar,
+.live-app .tool-activity.is-running {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Keep the traveling highlight on the avatar rim, including image avatars.
+   The masked overlay preserves the avatar crop, layout and pointer events. */
+.live-app .conversation.is-working > .avatar::after,
+.live-app .chat-header.is-working > .avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--activity-angle),
+    transparent 0% 55%,
+    #edac65 62%,
+    #ed76bc 72%,
+    #ad6df5 82%,
+    #6b8fff 92%,
+    #52b8dd 97%,
+    transparent
+  );
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+  animation: activity-orbit 3.2s linear infinite;
+}
+.live-app .message .tool-activity.is-running {
+  border-color: var(--border);
+  background: linear-gradient(
+    115deg,
+    var(--surface-2),
+    var(--surface) 55%,
+    var(--surface-2)
+  );
+  box-shadow: none;
+}
+/* Match the native Issue activity chip's fine, traveling highlight. The rim
+   stays fixed while its light rotates, keeping text and drag bounds still. */
+.tool-border-beam {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  z-index: 2;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.tool-border-beam > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(200cqw, 200cqh);
+  aspect-ratio: 1;
+  background: conic-gradient(
+    transparent 0% 60%,
+    #ffbe7b 68%,
+    #ff777f 75%,
+    #ff8ab4 82%,
+    #a07cfe 89%,
+    #5b9dff 96%,
+    transparent
+  );
+  animation: tool-edge-sweep 3.2s linear infinite;
+}
+@keyframes tool-edge-sweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.chat-work-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 20px;
+  color: light-dark(#315c97, var(--info));
+  white-space: nowrap;
+}
+.chat-header h2 .chat-work-status {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+.live-app .chat-header h2 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.chat-heading-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversation .chat-work-status {
+  display: flex;
+  justify-content: flex-end;
+}
+.chat-work-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6589d4;
+  box-shadow: 0 0 0 3px #6589d416;
+  animation: activity-wave 2s ease-in-out infinite;
+}
+.media-preview {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+}
+.media-preview-video .attachment-player {
+  display: block;
+  width: 100%;
+  max-height: min(65dvh, 640px);
+  min-height: 160px;
+  background: #101827;
+  border-radius: var(--r-md);
+  object-fit: contain;
+}
+.media-preview-audio {
+  padding: 24px 0;
+}
+.media-preview-audio .attachment-player {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.media-preview > p,
+.media-preview [role="alert"] {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-app .conversation.is-working > .avatar::after,
+  .live-app .chat-header.is-working > .avatar::after,
+  .chat-work-status i {
+    animation: none;
+  }
+  .tool-border-beam {
+    background: linear-gradient(90deg, #ffbe7b, #ff8ab4, #a07cfe, #5b9dff);
+  }
+  .tool-border-beam > i {
+    animation: none;
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .live-app .conversation.is-working > .avatar::after,
+  .live-app .chat-header.is-working > .avatar::after,
+  .tool-border-beam {
+    display: none;
+  }
+}

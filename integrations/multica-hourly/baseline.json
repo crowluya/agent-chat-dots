@@ -1,0 +1,7 @@
+{
+  "version": "v0.8.2",
+  "sourceCommit": "b7f8efcaae6c5f3273c0038252b5d10c81b41068",
+  "baseImage": "sha256:fbdc01cb900eea01853532b5b568e35e1059b63ad15537e1e0706d2d8dcae030",
+  "testPostgresImage": "pgvector/pgvector:pg17",
+  "extension": "single-day-hourly-v1"
+}

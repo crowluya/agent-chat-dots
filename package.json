@@ -1,0 +1,48 @@
+{
+  "name": "agent-chat-sol",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "node server/index.mjs --dev",
+    "start": "node server/index.mjs",
+    "build": "tsc --noEmit && vite build",
+    "build:prototype": "node scripts/build-standalone.mjs",
+    "build:review": "npm run build:prototype && node scripts/build-review.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.ts\" \"tests/*.test.mjs\"",
+    "test:core": "node --test \"tests/*.test.ts\" \"tests/auth-session*.test.mjs\" \"tests/{backend-compatibility,gateway,shared-gateway,chat-performance-gateway,chat-autocomplete-gateway,management-service,service}.test.mjs\"",
+    "backup-data": "node scripts/backup-data.mjs",
+    "smoke": "node --test scripts/smoke.mjs",
+    "service": "node scripts/service.mjs",
+    "verify:quota": "node scripts/verify-provider-quota.mjs",
+    "verify:vnc": "node scripts/browser/verify-vnc.mjs",
+    "format": "prettier --write src server scripts/browser scripts/build-standalone.mjs tests package.json tsconfig.json index.html"
+  },
+  "dependencies": {
+    "@novnc/novnc": "1.7.0",
+    "highlight.js": "11.11.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "sharp": "0.35.5",
+    "undici": "^7.30.3",
+    "unified": "11.0.5",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.25.11",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.12"
+  }
+}

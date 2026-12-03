@@ -1,0 +1,543 @@
+.quota-page {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.quota-page .page-heading {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.quota-page .page-heading h1 {
+  margin-bottom: 6px;
+}
+.quota-page .page-heading p,
+.quota-explainer,
+.quota-footnote {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.quota-reset-cards {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.quota-reset-cards > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.quota-reset-cards h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.quota-reset-cards header strong {
+  color: var(--success);
+  font-size: 16px;
+}
+.quota-reset-card-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 12px;
+}
+.quota-reset-card-list > li {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 14px;
+  min-width: 0;
+}
+.quota-reset-card-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.quota-reset-card-list dl {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+.quota-reset-card-list dl > div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 5px 0;
+  flex-wrap: wrap;
+}
+.quota-reset-card-list dt {
+  color: var(--muted);
+}
+.quota-reset-card-list dd {
+  margin: 0;
+}
+.quota-reset-card-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.quota-explainer {
+  margin: 2px 0 20px;
+}
+.quota-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.quota-summary > div {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 8px;
+}
+.quota-summary svg {
+  color: var(--success);
+  grid-row: span 2;
+}
+.quota-summary span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.quota-summary strong {
+  font-size: 26px;
+}
+.quota-summary small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.quota-summary p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.quota-provider-list {
+  display: grid;
+  gap: 16px;
+}
+.quota-provider {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 22px;
+  min-width: 0;
+}
+.quota-provider-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.quota-provider-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+  color: var(--success);
+  background: var(--surface-2);
+  font-size: 24px;
+  font-weight: 700;
+}
+.quota-deepseek .quota-provider-mark {
+  color: light-dark(#2867dd, var(--info));
+  background: var(--field-bg);
+}
+.quota-codex .quota-provider-mark {
+  color: var(--text);
+  background: var(--field-bg);
+}
+.quota-provider-name {
+  min-width: 0;
+}
+.quota-provider h2 {
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+.quota-provider-name p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.quota-dashboard {
+  text-decoration: none;
+  gap: 7px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.quota-windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 22px;
+}
+.quota-window {
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+}
+.quota-window h3,
+.quota-balances h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.quota-percent {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.quota-percent strong {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.quota-percent small {
+  font-size: 17px;
+  margin-left: 2px;
+}
+.quota-percent span,
+.quota-counts {
+  font-size: 12px;
+  color: var(--muted);
+}
+.quota-window progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: none;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  margin: 10px 0 12px;
+  background: var(--field-bg);
+}
+.quota-window progress::-webkit-progress-bar {
+  background: var(--field-bg);
+}
+.quota-window progress::-webkit-progress-value {
+  background: var(--success);
+  border-radius: var(--r-xs);
+}
+.quota-window progress::-moz-progress-bar {
+  background: var(--success);
+  border-radius: var(--r-xs);
+}
+.quota-window progress.quota-high::-webkit-progress-value {
+  background: var(--warning);
+}
+.quota-window progress.quota-high::-moz-progress-bar {
+  background: var(--warning);
+}
+.quota-reset {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  margin: 10px 0 4px;
+  flex-wrap: wrap;
+}
+.quota-absolute {
+  color: var(--muted);
+  font-size: 12px;
+}
+.quota-balances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 22px 0 0;
+}
+.quota-money {
+  color: var(--success);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.quota-balances p,
+.quota-credit {
+  font-size: 12px;
+  color: var(--muted);
+}
+.quota-provider-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.quota-message {
+  color: var(--muted);
+  background: var(--surface-2);
+  padding: 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 16px 0 0;
+}
+.quota-message.warning {
+  background: var(--surface-2);
+  color: var(--warning);
+}
+.quota-footnote {
+  margin: 18px 0 0;
+  font-size: 12px;
+}
+/* Keep long balances, account names and sync metadata inside their cards. */
+.quota-provider h2,
+.quota-counts,
+.quota-money {
+  overflow-wrap: anywhere;
+}
+.quota-balances > section {
+  min-width: 0;
+  max-width: 100%;
+}
+.quota-balance-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 14px 0;
+  font-size: 12px;
+}
+.quota-balance-breakdown dt {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.quota-balance-breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.quota-provider-footer {
+  align-items: center;
+}
+.quota-sync-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.quota-help {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.quota-help > summary,
+.quota-reset-card-details > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.quota-help p {
+  margin: 0 0 12px;
+}
+.quota-reset-card-details {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.quota-reset-card-details > summary {
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  /* Statistics uses tabs on mobile; the generic sidebar otherwise takes half the screen. */
+  .live-app.module-statistics .secondary.menu-sidebar {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 12px;
+    overflow-x: auto;
+  }
+  .live-app.module-statistics .menu-sidebar > h1 {
+    display: none;
+  }
+  .live-app.module-statistics .menu-sidebar .menu-item {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .quota-page .page-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-height: 44px;
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+  .quota-page .page-heading .grow {
+    display: none;
+  }
+  .quota-page .page-heading > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .quota-page .page-heading h1 {
+    font-size: 20px;
+    margin: 0;
+  }
+  .quota-page .page-heading p {
+    display: none;
+  }
+  .quota-page .page-heading > button {
+    min-height: 44px;
+    flex-shrink: 0;
+    padding: 10px 12px;
+  }
+  .quota-summary {
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    margin-bottom: 16px;
+    padding: 14px 0;
+  }
+  .quota-summary > div {
+    padding: 0 8px;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    text-align: center;
+  }
+  .quota-summary > div + div {
+    border-left: 1px solid var(--line);
+  }
+  .quota-summary svg,
+  .quota-summary p {
+    display: none;
+  }
+  .quota-summary strong {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+  .quota-summary small {
+    font-size: 11px;
+  }
+  .quota-summary span {
+    font-size: 12px;
+  }
+  .quota-provider-list {
+    gap: 12px;
+  }
+  .quota-provider {
+    padding: 16px;
+  }
+  .quota-provider-header {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .quota-provider-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-md);
+    font-size: 21px;
+  }
+  .quota-provider h2 {
+    font-size: 16px;
+  }
+  .quota-provider-name p {
+    font-size: 11px;
+  }
+  .quota-windows {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .quota-window {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+  }
+  .quota-window h3 {
+    margin: 0;
+    color: var(--text);
+  }
+  .quota-percent {
+    gap: 5px;
+  }
+  .quota-percent strong {
+    font-size: 24px;
+  }
+  .quota-percent small {
+    font-size: 14px;
+  }
+  .quota-window > progress,
+  .quota-window > p,
+  .quota-window > time {
+    grid-column: 1 / -1;
+  }
+  .quota-window progress {
+    margin: 2px 0 4px;
+    height: 6px;
+  }
+  .quota-window .quota-counts {
+    margin: 0;
+    line-height: 1.6;
+  }
+  .quota-window .quota-reset {
+    margin: 0;
+  }
+  .quota-absolute {
+    padding-left: 19px;
+  }
+  .quota-balances {
+    margin-top: 16px;
+  }
+  .quota-money {
+    font-size: clamp(24px, 7.5vw, 30px);
+  }
+  .quota-balance-breakdown {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quota-provider-footer {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .quota-dashboard {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .quota-reset-cards {
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+  .quota-reset-cards > header {
+    gap: 8px;
+  }
+  .quota-reset-card-list dl > div {
+    display: grid;
+    grid-template-columns: 4em minmax(0, 1fr);
+  }
+  .quota-reset-card-list dd {
+    overflow-wrap: anywhere;
+  }
+  .quota-reset-card-note {
+    line-height: 1.6;
+  }
+}
+
+.quota-devin .quota-provider-mark {
+  background: var(--surface-2);
+  color: light-dark(#145b68, #72d0dd);
+}

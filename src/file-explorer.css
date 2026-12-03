@@ -1,0 +1,450 @@
+.live-app .runtime-files-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--files-width, 640px);
+  width: var(--files-width, 640px);
+  min-width: 420px;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+.runtime-files-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-files-header > svg {
+  color: var(--blue);
+}
+.runtime-files-header > div {
+  flex: 1;
+  min-width: 0;
+}
+.runtime-files-header h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.runtime-files-header small,
+.runtime-files-note,
+.runtime-files-entry small,
+.runtime-files-preview-meta small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.runtime-files-agent,
+.runtime-files-root {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-files-panel select {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.runtime-files-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-files-toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.runtime-files-toolbar span:not(.runtime-files-dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runtime-files-toolbar small {
+  flex-shrink: 0;
+  color: var(--muted);
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--bg);
+}
+.runtime-files-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.runtime-files-body {
+  display: grid;
+  grid-template-columns: var(--files-tree-width, 220px) 6px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.runtime-files-tree {
+  min-width: 0;
+  overflow: auto;
+  padding: 8px 0;
+  border-right: 1px solid var(--line);
+}
+.runtime-files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.runtime-files-panel button {
+  cursor: pointer;
+}
+.runtime-files-panel button:focus-visible,
+.runtime-files-panel select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.runtime-files-panel button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.runtime-files-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  text-align: left;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+.runtime-files-entry > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.runtime-files-entry span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.runtime-files-entry small {
+  flex-shrink: 0;
+  font-size: 10px;
+}
+.runtime-files-entry:hover:not(:disabled),
+.runtime-files-entry.selected {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.runtime-files-entry.selected {
+  box-shadow: inset 3px 0 var(--blue);
+}
+.runtime-files-more,
+.runtime-files-refresh-dir {
+  margin: 5px 12px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--blue);
+  font-size: 11px;
+}
+.runtime-files-refresh-dir {
+  padding: 3px 6px;
+  border: 0;
+  color: var(--muted);
+}
+.runtime-files-note {
+  padding: 10px 18px;
+}
+.runtime-files-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.runtime-files-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-files-preview-bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.runtime-files-back {
+  display: none;
+}
+.runtime-files-preview-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+}
+.runtime-files-tabs {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.runtime-files-tabs button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.runtime-files-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #0001;
+}
+.runtime-files-markdown,
+.runtime-files-source {
+  margin: 0;
+  padding: 18px 22px 30px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  line-height: 1.7;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.runtime-files-source {
+  white-space: pre;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+.runtime-files-markdown h1 {
+  font-size: 25px;
+  line-height: 1.35;
+}
+.runtime-files-markdown h2 {
+  font-size: 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.runtime-files-markdown h3 {
+  font-size: 16px;
+}
+.runtime-files-markdown > :first-child {
+  margin-top: 0;
+}
+.runtime-files-markdown pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  font-size: 12px;
+}
+.runtime-files-markdown :not(pre) > code {
+  padding: 2px 5px;
+  background: var(--bg);
+  border-radius: 4px;
+}
+.runtime-files-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.runtime-files-markdown th,
+.runtime-files-markdown td {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+}
+.runtime-files-markdown blockquote {
+  margin-left: 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--blue);
+  color: var(--muted);
+}
+.runtime-files-markdown a,
+.runtime-files-link {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.runtime-files-link {
+  display: inline;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  text-align: inherit;
+}
+.runtime-files-image-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.runtime-files-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 32px 24px;
+  color: var(--muted);
+  margin: auto;
+  max-width: 420px;
+}
+.runtime-files-empty h3,
+.runtime-files-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.runtime-files-empty > svg {
+  opacity: 0.4;
+}
+.runtime-files-error {
+  padding: 12px 16px;
+  color: var(--danger-text, #b42332);
+  background: var(--danger-soft, #fff0f1);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.runtime-files-error button {
+  margin-left: 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+}
+.live-app .chat-header .header-actions > .files-open-button {
+  display: inline-flex;
+}
+@media (max-width: 1100px) {
+  .live-app .runtime-files-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    width: 100%;
+    min-width: 0;
+  }
+  .runtime-files-body {
+    grid-template-columns: var(--files-tree-width, 220px) 6px minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .runtime-files-body {
+    display: flex;
+  }
+  .runtime-files-tree {
+    flex: 1;
+    border-right: 0;
+  }
+  .runtime-files-preview {
+    display: none;
+    flex: 1;
+  }
+  .runtime-files-body.show-preview .runtime-files-tree {
+    display: none;
+  }
+  .runtime-files-body.show-preview .runtime-files-preview {
+    display: flex;
+  }
+  .runtime-files-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    color: var(--blue);
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  .runtime-files-entry {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .runtime-files-header {
+    padding: 14px 16px;
+  }
+  .runtime-files-markdown,
+  .runtime-files-source {
+    padding: 16px;
+  }
+}
+/* Use the same pointer/keyboard separator interaction as the chat panels. */
+.live-app .runtime-files-body > .files-tree-resizer {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: var(--field-bg);
+  border-inline: 1px solid var(--line);
+}
+.files-tree-resizer span {
+  width: 2px;
+  height: 28px;
+  border-radius: 2px;
+  background: var(--muted);
+  pointer-events: none;
+}
+.files-tree-resizer:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+@media (max-width: 1100px) {
+  .live-app .files-panel-resizer {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .live-app .runtime-files-body > .files-tree-resizer {
+    display: none;
+  }
+}
+
+.runtime-file-main {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.live-app .runtime-files-panel.standalone {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border-left: 0;
+}
+.runtime-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}

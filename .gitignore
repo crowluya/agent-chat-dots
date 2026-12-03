@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules
+dist/
+coverage/
+*.log
+.local/
+secrets/
+
+output/prototype/pre-test-state.json
+output/prototype/site/
+output/api-validation/
+
+.playwright-cli/

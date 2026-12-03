@@ -1,0 +1,12 @@
+*.png binary
+*.pdf binary
+*.csv text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.ts text eol=lf
+
+# Internal verification material is excluded from source archives.
+/output export-ignore
+/docs/* export-ignore
+/docs/deployment.md -export-ignore
+/scripts/verify-chat-api.mjs export-ignore

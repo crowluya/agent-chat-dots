@@ -1,0 +1,215 @@
+.context-usage-avatar {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  vertical-align: middle;
+}
+.context-avatar-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.context-usage-avatar.small .context-avatar-trigger {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+}
+.context-avatar-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.context-usage-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 2.5;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.context-ring-track {
+  stroke: var(--border);
+}
+.context-ring-value {
+  stroke: #16a27e;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.2s;
+}
+.context-usage-popover {
+  position: fixed;
+  z-index: 1800;
+  width: min(356px, calc(100vw - 16px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: 0 10px 30px #0002;
+  pointer-events: auto;
+}
+.context-usage-popover header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.context-usage-popover header span,
+.context-usage-popover small,
+.context-usage-popover p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.context-usage-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+.context-usage-total strong {
+  font-size: 28px;
+}
+.context-usage-total span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.context-usage-bar {
+  height: 9px;
+  background: var(--border);
+  display: flex;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.context-usage-bar i {
+  height: 100%;
+}
+.context-usage-popover dl {
+  margin: 12px 0;
+}
+.context-usage-popover dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.context-usage-popover dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.context-usage-popover dt i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.context-usage-popover dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.context-usage-popover small {
+  display: block;
+}
+.context-usage-popover hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .context-ring-value {
+    transition: none;
+  }
+}
+.query-history {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.query-history header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.query-history h2 {
+  font-size: 17px;
+}
+.query-history p,
+.query-history small {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.query-history td {
+  vertical-align: top;
+}
+.query-history dl > div,
+.query-difference dl > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 3px 0;
+}
+.query-history dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.query-history pre {
+  max-width: 580px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 11px;
+}
+.query-history input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+.query-difference {
+  margin-top: 16px;
+  padding: 16px;
+  background: var(--surface-secondary);
+  border-radius: var(--r-sm);
+}
+.query-history-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* The app has generic definition-list grids; usage details need full-width rows. */
+.context-usage-popover dl,
+.query-history dl {
+  display: block;
+  grid-template-columns: none;
+}
+.context-usage-popover dl > div,
+.query-history dl > div {
+  width: 100%;
+  min-width: 0;
+}
+.context-usage-popover dt {
+  flex: 1;
+  min-width: 0;
+}
+.context-usage-popover dd {
+  flex: none;
+  white-space: nowrap;
+}

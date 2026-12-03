@@ -1,0 +1,558 @@
+/* Keep these selectors scoped: generic modal label rules must not turn member
+   choices or history switches into vertical form fields. */
+.modal.group-settings-modal[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 40px));
+  height: min(850px, 90dvh);
+  max-height: 90dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.group-settings-modal > .modal-heading {
+  position: static;
+  flex: none;
+  padding: 16px 24px;
+  margin: 0;
+  background: var(--surface);
+}
+.group-settings-modal > .modal-heading .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.group-settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 20px;
+}
+.group-settings-basic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 20px;
+}
+.group-settings-modal .field-label {
+  min-width: 0;
+}
+.group-settings-modal .field-label > small,
+.group-settings-modal .group-settings-help {
+  color: var(--muted);
+  font-size: 12px;
+}
+.group-settings-modal .field-label textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.group-settings-modal .group-editor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0 12px;
+  gap: 16px;
+}
+.group-editor-heading h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.group-settings-modal .group-editor-heading p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.group-member-count {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: var(--r-xl);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.group-member-workspace {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.group-member-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.group-settings-modal label.group-member-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.group-member-search > .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.group-member-search .search-box {
+  width: 100%;
+}
+.group-member-filters {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.group-member-filters button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--muted);
+}
+.group-member-filters button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #10234b14;
+  font-weight: 600;
+}
+.group-member-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.group-member-directory,
+.group-member-roster {
+  min-width: 0;
+  height: 300px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.group-member-roster {
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+.group-member-roster h4 {
+  margin: 4px 8px 10px;
+  font-size: 13px;
+}
+.group-member-roster h4 span {
+  color: var(--muted);
+  margin-left: 4px;
+}
+.group-agent-option {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  margin-bottom: 4px;
+}
+.group-agent-option:hover {
+  background: var(--panel);
+}
+.group-agent-option.is-selected {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.group-settings-modal label.group-agent-choice {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 10px;
+  margin: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.group-settings-modal .group-agent-choice input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.group-agent-choice:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.group-agent-copy {
+  flex: 1;
+  min-width: 0;
+}
+.group-agent-copy strong,
+.group-agent-copy small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-agent-copy strong {
+  font-size: 14px;
+  line-height: 22px;
+}
+.group-agent-copy small {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.group-settings-modal .group-agent-option > .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+.group-roster-member {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px 8px 8px;
+  background: var(--surface);
+  margin-bottom: 8px;
+}
+.group-roster-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.group-roster-identity strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.group-settings-modal .group-roster-identity .icon-button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.group-set-captain {
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+}
+.group-set-captain:hover {
+  background: var(--accent-soft);
+}
+.group-captain-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--r-sm);
+}
+.group-settings-modal .group-captain-warning {
+  padding: 8px;
+  color: var(--warning);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+}
+.group-member-workspace.show-selected .group-member-directory {
+  display: none;
+}
+.group-member-workspace.show-selected .group-member-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+.group-member-workspace.show-selected .group-member-roster {
+  border-left: 0;
+}
+.group-member-workspace.show-selected .group-roster-member {
+  max-width: 460px;
+}
+.group-agent-detail {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  max-height: 220px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.group-agent-detail > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.group-agent-detail small {
+  color: var(--muted);
+}
+.group-agent-detail p {
+  white-space: pre-wrap;
+}
+.group-settings-modal .group-member-limit {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+}
+.group-mobile-member-entry,
+.group-member-mobile-done {
+  display: none;
+}
+.group-settings-links,
+.group-settings-more {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 0 14px;
+}
+.group-settings-links summary,
+.group-settings-more summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.group-settings-links summary span {
+  margin-left: 10px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.group-settings-links fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.group-settings-modal label.group-history-setting {
+  flex-direction: row;
+  margin: 0 0 12px;
+  align-items: flex-start;
+}
+.group-settings-modal .group-history-setting input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.group-link-preview {
+  padding: 16px;
+  margin-top: 16px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+}
+.group-link-preview h3 {
+  font-size: 15px;
+}
+.group-link-preview ul {
+  max-height: 150px;
+  overflow: auto;
+  margin: 12px 0;
+  padding-left: 20px;
+}
+.group-link-preview > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.group-settings-actions {
+  flex: none;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.group-settings-actions > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.group-settings-actions small {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.group-settings-actions .button {
+  min-height: 44px;
+}
+.group-settings-actions .inline-error {
+  max-height: 100px;
+  overflow: auto;
+}
+
+@media (max-width: 760px) {
+  .modal.group-settings-modal[open] {
+    width: calc(100vw - 20px);
+    max-width: none;
+    height: calc(var(--app-height, 100dvh) - 24px);
+    max-height: calc(var(--app-height, 100dvh) - 24px);
+    padding: 0;
+  }
+  .group-settings-modal > .modal-heading {
+    padding: 12px 16px;
+  }
+  .group-settings-body {
+    padding: 0 16px 16px;
+  }
+  .group-settings-basic {
+    display: block;
+  }
+  .group-settings-modal .field-label {
+    margin: 12px 0;
+  }
+  .group-settings-modal .field-label > small {
+    font-size: 12px;
+  }
+  .group-settings-modal .group-editor-heading p {
+    display: none;
+  }
+  .group-mobile-member-entry {
+    width: 100%;
+    min-height: 72px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    text-align: left;
+    background: var(--panel);
+  }
+  .group-member-summary {
+    flex: 1;
+    min-width: 0;
+  }
+  .group-member-summary strong,
+  .group-member-summary small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .group-member-summary strong {
+    font-size: 14px;
+  }
+  .group-member-summary small {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .group-member-workspace {
+    display: none;
+  }
+  .modal.group-settings-modal.is-picking-members[open] {
+    width: 100%;
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100dvh);
+    border-radius: 0;
+    border: 0;
+  }
+  .is-picking-members .group-settings-basic,
+  .is-picking-members .group-settings-links,
+  .is-picking-members .group-settings-more,
+  .is-picking-members .group-settings-actions,
+  .is-picking-members .group-mobile-member-entry,
+  .is-picking-members .group-editor-heading {
+    display: none;
+  }
+  .is-picking-members .group-settings-body {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+  }
+  .is-picking-members .group-member-section {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .group-member-workspace.is-open {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    border: 0;
+    border-radius: 0;
+    min-height: 0;
+  }
+  .group-member-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: none;
+  }
+  .group-member-search {
+    flex-basis: 100% !important;
+  }
+  .group-member-columns {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .group-member-directory,
+  .group-member-roster {
+    flex: 1;
+    height: auto;
+  }
+  .group-member-roster {
+    display: none;
+    border-left: 0;
+  }
+  .show-selected .group-member-roster {
+    display: block;
+  }
+  .group-member-workspace.show-selected .group-roster-member {
+    max-width: none;
+  }
+  .group-set-captain,
+  .group-captain-badge {
+    min-height: 44px;
+  }
+  .group-member-mobile-done {
+    display: grid;
+    flex: none;
+    gap: 6px;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    text-align: center;
+  }
+  .group-member-mobile-done .button {
+    min-height: 44px;
+  }
+  .group-member-mobile-done small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .group-settings-actions {
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  }
+  .group-settings-actions > div {
+    flex-wrap: wrap;
+  }
+  .group-settings-actions small {
+    flex-basis: 100%;
+  }
+  .group-settings-actions .button {
+    flex: 1;
+  }
+  .group-settings-links summary span {
+    display: block;
+    margin-left: 16px;
+    margin-top: 4px;
+  }
+  .group-settings-links .project-order-row {
+    flex-wrap: wrap;
+  }
+  .group-settings-links .project-order-row strong {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .group-settings-links .project-order-row button,
+  .group-link-preview button {
+    min-height: 44px;
+  }
+  .group-agent-detail {
+    max-height: 30dvh;
+    flex: none;
+  }
+}

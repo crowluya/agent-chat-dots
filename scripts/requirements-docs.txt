@@ -1,0 +1,5 @@
+reportlab==5.0.1
+Markdown==3.11.1
+beautifulsoup4==4.15.0
+Pillow==13.0.0
+pypdf==6.21.1

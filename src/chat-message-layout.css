@@ -1,0 +1,154 @@
+/* Messages grow with their text. Activity has its own adjustable
+   bounds and never controls the width or height of the following answer. */
+.live-app .messages {
+  --chat-message-gutter: 54px;
+}
+.live-app .issue-group-room .messages {
+  --chat-message-gutter: 78px;
+}
+.live-app .message .message-body,
+.live-app .message.mine .message-body,
+.live-app .issue-group-room .message .message-body,
+.live-app .issue-group-room .message.mine .message-body,
+.live-app .direct-chat-room .message .message-body,
+.live-app .direct-chat-room .message.mine .message-body {
+  width: fit-content;
+  min-width: 0;
+  max-width: min(90%, calc(100% - var(--chat-message-gutter)));
+}
+.group-message-details:not([open]) .group-message-details-panel {
+  display: none;
+}
+.live-app .message .bubble,
+.live-app .message .reply-feedback {
+  max-height: none;
+  overflow: visible;
+}
+.live-app .message .bubble {
+  height: auto;
+  overflow-wrap: anywhere;
+}
+.tool-token-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.tool-token-speed > svg {
+  flex-shrink: 0;
+}
+.live-app .tool-activity {
+  --tool-metric-color: light-dark(#2563eb, var(--info));
+}
+.live-app .tool-activity-label,
+.live-app .tool-activity.is-running .tool-run-state {
+  display: none;
+}
+.live-app .tool-activity .tool-metric-value,
+.live-app .tool-activity.is-running .tool-activity-toggle > svg:first-child {
+  color: var(--tool-metric-color);
+}
+.live-app .tool-activity.is-settled.is-collapsed .tool-activity-toggle {
+  column-gap: 6px;
+}
+.live-app .message .tool-activity.has-tool-window {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--tool-card-width);
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 12px;
+  padding-bottom: 12px;
+}
+.live-app .tool-activity.has-tool-window .tool-command-window {
+  box-sizing: border-box;
+  height: var(--tool-log-height);
+  min-height: 80px;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.live-app .tool-activity.has-tool-window .tool-entry pre {
+  max-height: none;
+}
+.live-app .tool-activity.is-settled.is-collapsed {
+  width: fit-content;
+  min-width: 0;
+  padding: 0;
+}
+.live-app .tool-activity .tool-size-handle {
+  display: flex;
+  position: absolute;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  z-index: 1;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+}
+.live-app .tool-activity .tool-size-handle.vertical {
+  top: 0;
+  right: 0;
+  bottom: 12px;
+  width: 12px;
+  cursor: col-resize;
+}
+.live-app .tool-activity .tool-size-handle.horizontal {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  cursor: row-resize;
+}
+.live-app .tool-activity .tool-size-handle span {
+  pointer-events: none;
+  border-radius: var(--r-xs);
+  background: #bfc5c1;
+}
+.live-app .tool-activity .tool-size-handle.vertical span {
+  width: 2px;
+  height: 24px;
+}
+.live-app .tool-activity .tool-size-handle.horizontal span {
+  height: 2px;
+  width: 24px;
+}
+.live-app .tool-activity .tool-size-handle:hover,
+.live-app .tool-activity .tool-size-handle:focus-visible {
+  background: var(--field-bg);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .live-app .message .tool-activity.has-tool-window {
+    padding-right: 0;
+    padding-bottom: 44px;
+  }
+  .live-app .tool-activity .tool-size-handle.vertical {
+    top: auto;
+    bottom: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .live-app .tool-activity .tool-size-handle.horizontal {
+    right: 44px;
+    height: 44px;
+  }
+}
+
+.reply-token-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reply-token-usage > span {
+  white-space: nowrap;
+}

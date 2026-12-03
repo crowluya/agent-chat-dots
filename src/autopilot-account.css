@@ -1,0 +1,220 @@
+.autopilot-account-feed {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 28px 36px;
+}
+.autopilot-account-feed .page-heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.autopilot-account-feed .page-heading h1 {
+  font-size: 22px;
+}
+.autopilot-recent-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 16px 2px 14px;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.autopilot-account-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 92px;
+  min-height: 108px;
+  border: 0;
+  border-radius: var(--r-md);
+  padding: 9px 5px;
+  background: transparent;
+  color: var(--text);
+}
+.autopilot-account-icon strong {
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.autopilot-account-icon time {
+  font-size: 10px;
+  color: var(--muted);
+}
+.autopilot-account-icon:hover,
+.autopilot-account-icon.selected {
+  background: var(--accent-soft);
+}
+.autopilot-account-icon:focus-visible,
+.autopilot-result-body:focus-visible,
+.autopilot-source-name:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.autopilot-strip-avatar,
+.autopilot-card-avatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+  color: var(--link);
+  font-weight: 600;
+  font-size: 21px;
+}
+.autopilot-unread-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 11px;
+  height: 11px;
+  background: var(--success);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.autopilot-results-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+.autopilot-results-heading h2 {
+  font-size: 16px;
+  margin: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.autopilot-results-heading > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.autopilot-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.autopilot-result-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.autopilot-result-card.unread {
+  border-left: 3px solid var(--success);
+}
+.autopilot-result-card > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 0;
+}
+.autopilot-card-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  border-radius: var(--r-sm);
+}
+.autopilot-source-name {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.autopilot-result-card time {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.autopilot-result-body {
+  width: 100%;
+  display: block;
+  border: 0;
+  background: transparent;
+  padding: 12px 20px 16px;
+  text-align: left;
+  color: inherit;
+}
+.autopilot-result-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.autopilot-result-status small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.autopilot-result-body h3 {
+  font-size: 19px;
+  line-height: 1.5;
+  margin: 12px 0 8px;
+  overflow-wrap: anywhere;
+}
+.autopilot-result-body p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+}
+.autopilot-result-body > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--link);
+  font-size: 13px;
+}
+.autopilot-result-card > footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 7px 14px;
+}
+.autopilot-result-card > footer > small {
+  margin-left: auto;
+  color: var(--link);
+  font-size: 11px;
+}
+.autopilot-report-detail {
+  overflow-wrap: anywhere;
+  max-height: 70vh;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .autopilot-account-feed {
+    padding: 16px 12px 28px;
+  }
+  .autopilot-account-feed .page-heading h1 {
+    font-size: 19px;
+  }
+  .autopilot-result-card > header {
+    padding: 12px 12px 0;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .autopilot-result-body {
+    padding: 10px 14px 14px;
+  }
+  .autopilot-result-body h3 {
+    font-size: 17px;
+  }
+}

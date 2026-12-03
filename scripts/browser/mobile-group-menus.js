@@ -1,0 +1,52 @@
+async (page) => {
+  const check = (value, message) => { if (!value) throw Error(message); };
+  const results = [];
+  await page.goto('http://127.0.0.1:4484/#/chat/groups/44444444-4444-4444-8444-444444444444');
+  await page.reload();
+  await page.locator('.issue-group-room .message').first().waitFor();
+  for (const [width, height] of [[360,800],[375,812],[390,844],[430,932],[1280,900]]) {
+    await page.setViewportSize({width,height});
+    check(!await page.locator('.chat-drawer').count(), 'group info defaults closed');
+    const header = await page.locator('.issue-group-room .chat-header').evaluate(e => ({height:e.getBoundingClientRect().height}));
+    check(header.height === (width <= 760 ? 64 : 72), 'group header height');
+    const more = page.getByRole('button',{name:'会话更多操作',exact:true});
+    const bounds = await more.boundingBox();
+    check(bounds.x >= 0 && bounds.x + bounds.width <= width, 'more button stays inside viewport');
+    await more.click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'群信息',exact:true}).click();
+    await page.locator('.chat-drawer').waitFor();
+    await page.getByRole('button',{name:'关闭信息抽屉',exact:true}).click();
+    await page.getByLabel('群记录与记忆',{exact:true}).click();
+    await page.getByRole('button',{name:'群记忆',exact:true}).click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByLabel('发送选项',{exact:true}).click();
+    const options = page.locator('.group-send-options-panel');
+    const panel = await options.boundingBox();
+    check(panel.x >= 0 && panel.x + panel.width <= width && panel.y >= 0 && panel.y + panel.height <= height, 'options panel stays inside viewport');
+    await page.getByRole('combobox',{name:'群消息接收者',exact:true}).selectOption('548b9217-6c79-475b-a344-c066dd153f57');
+    if (width === 375) await page.screenshot({path:'output/mobile-sid767/group-options-375.png'});
+    await page.keyboard.press('Escape');
+    check(!await page.locator('.group-send-options').evaluate(e=>e.open), 'Escape closes options');
+    await page.getByLabel('插入表情',{exact:true}).click();
+    await page.getByRole('button',{name:'插入🎉',exact:true}).click();
+    check((await page.getByRole('textbox',{name:'消息内容',exact:true}).textContent()).includes('🎉'), 'emoji menu is clickable');
+    await page.getByRole('textbox',{name:'消息内容',exact:true}).fill('');
+    await page.locator('.messages').evaluate(e=>e.scrollTop=0);
+    await page.getByLabel('消息详情',{exact:true}).first().click();
+    await page.locator('.group-message-details[open] .group-message-details-panel').waitFor();
+    await page.keyboard.press('Escape');
+    check(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth), 'no page overflow');
+    if ([375,390,1280].includes(width)) await page.screenshot({path:`output/mobile-sid767/group-${width}.png`});
+    results.push({width,height,header:header.height,moreVisible:true,infoToggle:true,memory:true,options:true,emoji:true,messageDetails:true});
+  }
+  await page.setViewportSize({width:375,height:430});
+  await page.getByLabel('发送选项',{exact:true}).click();
+  const options = await page.locator('.group-send-options-panel').boundingBox();
+  check(options.y >= 0 && options.y + options.height <= 430, 'short viewport options are scrollable and visible');
+  await page.screenshot({path:'output/mobile-sid767/group-options-keyboard-375.png'});
+  await page.keyboard.press('Escape');
+  return {sizes:results,shortViewportOptions:true};
+}

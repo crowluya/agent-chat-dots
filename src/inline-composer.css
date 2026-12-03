@@ -1,0 +1,197 @@
+.live-app .composer .group-rich-input {
+  flex: 1;
+  min-height: 0;
+}
+.live-app .direct-chat-room .group-rich-editor {
+  width: 100%;
+  min-height: 45px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 7px 2px;
+  line-height: 24px;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.composer-inline-image {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 4px 6px;
+  max-width: 150px;
+  min-width: 90px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  line-height: 18px;
+  white-space: normal;
+  user-select: all;
+}
+.composer-image-content {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  padding: 5px;
+}
+.composer-inline-image img {
+  display: block;
+  max-width: 136px;
+  height: 82px;
+  object-fit: contain;
+  margin: auto;
+  border-radius: var(--r-xs);
+}
+.composer-image-name {
+  display: block;
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text);
+}
+.composer-image-content > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: #405548;
+  cursor: pointer;
+}
+.composer-image-full {
+  display: none;
+  position: fixed;
+  z-index: 1500;
+  right: 20px;
+  bottom: 210px;
+  max-width: min(520px, 85vw);
+  max-height: 60vh;
+  padding: 8px;
+  background: var(--surface);
+  box-shadow: 0 10px 40px #18291d30;
+  pointer-events: none;
+  border-radius: var(--r-md);
+}
+.composer-image-full img {
+  max-width: min(500px, 80vw);
+  height: auto;
+  max-height: 56vh;
+}
+@media (hover: hover) {
+  .composer-image-content:hover .composer-image-full {
+    display: block;
+  }
+}
+.composer-image-content:focus-within .composer-image-full {
+  display: block;
+}
+.composer-inline-image.is-uploading {
+  padding: 5px;
+  color: var(--text);
+  font-size: 11px;
+}
+.inline-attachment-message {
+  max-width: 100%;
+}
+.live-app .pending-files:empty {
+  display: none;
+}
+@media (min-width: 861px) {
+  .live-app .direct-chat-room .group-rich-input {
+    overflow-y: auto;
+  }
+  .live-app .direct-chat-room .group-rich-editor {
+    max-height: none;
+  }
+}
+@media (pointer: coarse) {
+  .composer-image-content > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (min-width: 861px) {
+  .live-app .direct-chat-room .composer {
+    height: 100%;
+    min-height: 0;
+  }
+  .live-app .direct-chat-room .composer-tools,
+  .live-app .direct-chat-room .direct-composer-footer {
+    flex-shrink: 0;
+  }
+}
+
+.attachment-upload-progress {
+  padding: 6px 12px;
+  max-height: 144px;
+  overflow: auto;
+  font-size: 12px;
+}
+.upload-progress-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 3px 0;
+}
+.upload-progress-row > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-progress-row progress {
+  width: 80px;
+  accent-color: var(--accent, #07c160);
+}
+.upload-progress-row small {
+  min-width: 72px;
+}
+.reply-log-load {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.chat-completion-ghost {
+  color: var(--text-muted, #8b929a);
+  opacity: 0.65;
+  pointer-events: none;
+  user-select: none;
+  font-weight: normal;
+}
+.chat-completion-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted, #8b929a);
+  min-height: 22px;
+}
+.chat-completion-controls button {
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.chat-completion-controls button[aria-pressed="true"] {
+  color: var(--accent, #087b41);
+}
+
+.group-rich-input {
+  position: relative;
+}
+.chat-completion-empty {
+  position: absolute;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.group-rich-input:has(.chat-completion-empty) .group-rich-editor:empty::before {
+  content: none;
+}
