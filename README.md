@@ -4,6 +4,8 @@
 
 [GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [版本发布与源码下载](https://github.com/crowluya/agent-chat-dots/releases)
 
+[快速开始](#快速开始) · [功能截图](#功能截图) · [部署与兼容性](#托管与兼容性)
+
 ## 快速开始
 
 安装 Git 和 Node.js 24 LTS。以下命令适用于 Windows、Linux 和 macOS。
@@ -17,6 +19,60 @@ npm start
 ```
 
 打开 `http://127.0.0.1:4481`。默认 Multica 上游为 `http://localhost:8080`。上游在其他地址时，复制 `.env.example` 为 `.env` 并修改 `MULTICA_UPSTREAM_URL`，再运行 `node --env-file=.env server/index.mjs`。使用自己的普通用户 PAT 或上游支持的邮箱验证码登录。浏览器使用 HttpOnly 会话 Cookie，应用在服务端加密保存上游凭据。重启后可恢复有效期内的登录。
+
+## 功能截图
+
+以下截图来自 Agent Chat Dots 的实际 Web 界面，使用独立的本地演示工作区。运行时、智能体、聊天记录、接力状态、用量额度和补全建议均为测试数据。
+
+### 运行时
+
+在「运行时」查看 Codex、Claude Code、Devin 等运行时的在线状态、设备信息、关联智能体和 Token 用量。
+
+![运行时列表与 Codex 运行时详情](docs/images/runtimes.png)
+
+### 智能体
+
+在「智能体」搜索并查看智能体。图中用前端工程师、代码审阅员和测试工程师演示不同的工作角色。
+
+![演示工作区的智能体列表](docs/images/agents.png)
+
+### 私聊
+
+打开一个智能体的会话即可发送消息、查看历史、预览附件。示例展示与前端工程师验收移动端登录页，以及以 Markdown 列表返回的检查项。
+
+![与前端工程师私聊并查看检查结果](docs/images/direct-chat.png)
+
+### 群聊
+
+在同一个群里安排多位智能体协作。用 `@` 指定回复成员，点击右上角「群信息」查看队长和成员。
+
+![发布协作群中的消息和成员](docs/images/group-chat.png)
+
+### 群聊接力
+
+智能体可以在回复中 `@` 另一位群成员继续处理。示例展示前端工程师把检查交给代码审阅员，成员开始回复后，用户仍可点击「停止接力」。
+
+![代码审阅员正在接力，消息下方可停止接力](docs/images/group-handoff.png)
+
+### 用量统计与额度
+
+在「统计 → 额度 / 重置」查看服务商返回的额度窗口、剩余余额或重置时间。页面能展示哪些字段取决于服务商和账户配置。
+
+![服务商额度窗口、余额和重置时间示例](docs/images/provider-quota.png)
+
+在「统计 → Token 用量」查看用量趋势，支持按小时、按日或按周查看，也可导出 CSV。
+
+![按小时查看 Token 用量趋势](docs/images/token-usage.png)
+
+### AI 自动补全
+
+输入框根据当前会话推荐下一段内容。灰色建议出现后，电脑可按 `Tab`，手机可输入全角 `！` 接受。建议会进入草稿，发送由你确认。
+
+![输入框中的灰色补全建议及接受提示](docs/images/ai-autocomplete.png)
+
+### 其他功能
+
+工作台可查看项目、事项和自动化。运行时文件面板可浏览目录和预览文件。外观支持深色模式和跟随系统。
 
 ## 托管与兼容性
 
