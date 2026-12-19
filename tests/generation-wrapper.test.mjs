@@ -22,8 +22,15 @@ const invoke = (config, args, env, signal = false) =>
       child.kill("SIGKILL");
       reject(new Error("Wrapper did not terminate"));
     }, 5000);
+    // Wait for the wrapper to observe the first delta before releasing the
+    // final frames. A busy VM may deliver timed writes in a single pipe read.
+    const stream = args.includes("stream-json");
+    const sendInput = () => child.stdin.end("exact-input-中文\n");
+    child.stdout.setEncoding("utf8");
     child.stdout.on("data", (b) => {
       stdout += b;
+      if (stream && !child.stdin.writableEnded && stdout.includes("content_block_delta"))
+        sendInput();
       if (signal && stdout.includes("READY")) child.kill("SIGTERM");
     });
     child.stderr.on("data", (b) => {
@@ -34,7 +41,7 @@ const invoke = (config, args, env, signal = false) =>
       clearTimeout(timeout);
       resolve({ code, signal, stdout, stderr });
     });
-    if (!signal) child.stdin.end("exact-input-中文\n");
+    if (!signal && !stream) sendInput();
   });
 
 test("wrapper preserves stdout bytes, stdin bytes, final usage, nonzero exit and cancellation; failed telemetry does not fail the task", async (t) => {
@@ -63,7 +70,22 @@ test("wrapper preserves stdout bytes, stdin bytes, final usage, nonzero exit and
   const expected = frames.map((f) => JSON.stringify(f) + "\n").join("");
   await writeFile(
     target,
-    `#!${process.execPath}\nif(process.argv.includes('--wait')){console.log('READY');setInterval(()=>{},1000)}else{let input='';for await(const b of process.stdin)input+=b;if(input!=='exact-input-中文\\n')process.exit(9);for(const f of ${JSON.stringify(frames)}){console.log(JSON.stringify(f));await new Promise(r=>setTimeout(r,3))}process.exitCode=7}\n`,
+    `#!${process.execPath}
+if (process.argv.includes("--wait")) {
+  console.log("READY");
+  setInterval(() => {}, 1000);
+} else {
+  const frames = ${JSON.stringify(frames)};
+  for (const f of frames.slice(0, 2)) console.log(JSON.stringify(f));
+  let input = "";
+  process.stdin.setEncoding("utf8");
+  for await (const b of process.stdin) input += b;
+  if (input !== "exact-input-中文\\n") process.exit(9);
+  await new Promise(resolve => setTimeout(resolve, 3));
+  for (const f of frames.slice(2)) console.log(JSON.stringify(f));
+  process.exitCode = 7;
+}
+`,
     { mode: 0o700 },
   );
   const settings = {

@@ -1,3 +1,5 @@
+import { StatusFilter } from "./status-filter";
+import { statusText } from "./status-text.ts";
 import { useState } from "react";
 import { Avatar, Badge, Button, Empty, Icon, SearchBox } from "./ui";
 import { t as translate } from "./i18n.ts";
@@ -14,6 +16,14 @@ export function ProjectsModule({
   onCreate?: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const projects = ctx.management.projects.filter(
+    (p) =>
+      (!status || p.status === status) &&
+      `${p.title} ${p.description || ""}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
   const detail = useManagementRead<Project | null>(
     ctx,
     ["project", id],
@@ -55,52 +65,60 @@ export function ProjectsModule({
           </Button>
         )}
       </header>
-      <SearchBox
-        value={search}
-        onChange={setSearch}
-        placeholder={translate("搜索项目…")}
-      />
+      <div className="catalog-controls">
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder={translate("搜索项目…")}
+        />
+        <StatusFilter
+          items={ctx.management.projects}
+          value={status}
+          onChange={setStatus}
+        />
+      </div>
       <h2 className="section-title">
-        {translate("全部项目（")}
-        {ctx.management.projects.length}）
+        {search || status ? translate("匹配结果（") : translate("全部项目（")}
+        {projects.length}）
       </h2>
       <div className="project-live-list">
-        {ctx.management.projects
-          .filter((p) =>
-            `${p.title} ${p.description || ""}`
-              .toLowerCase()
-              .includes(search.toLowerCase()),
-          )
-          .map((p) => (
-            <button
-              className="live-project-card"
-              key={p.id}
-              onClick={() =>
-                ctx.go(`/workspace/projects/${encodeURIComponent(p.id)}`)
-              }
-            >
-              <Avatar icon="folder" color="peach" />
-              <div className="grow">
-                <h2>{p.title}</h2>
-                <p>{p.description || translate("暂无项目描述")}</p>
-                <div className="project-progress">
-                  <span
-                    style={{
-                      width: `${p.issueCount ? Math.min(100, ((p.doneCount ?? 0) / p.issueCount) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-                <small>
-                  {p.doneCount ?? "—"} / {p.issueCount ?? "—"}{" "}
-                  {translate("个 Issue 已完成 ·")}{" "}
-                  {p.updatedAt ? new Date(p.updatedAt).toLocaleString() : ""}
-                </small>
+        {projects.map((p) => (
+          <button
+            className="live-project-card"
+            key={p.id}
+            onClick={() =>
+              ctx.go(`/workspace/projects/${encodeURIComponent(p.id)}`)
+            }
+          >
+            <Avatar icon="folder" color="peach" />
+            <div className="grow">
+              <h2>{p.title}</h2>
+              <p>{p.description || translate("暂无项目描述")}</p>
+              <div className="project-progress">
+                <span
+                  style={{
+                    width: `${p.issueCount ? Math.min(100, ((p.doneCount ?? 0) / p.issueCount) * 100) : 0}%`,
+                  }}
+                />
               </div>
-              <Badge tone="blue">{p.status}</Badge>
-              <Icon name="right" />
-            </button>
-          ))}
+              <small>
+                {p.doneCount ?? "—"} / {p.issueCount ?? "—"}{" "}
+                {translate("个 Issue 已完成 ·")}{" "}
+                {p.updatedAt ? new Date(p.updatedAt).toLocaleString() : ""}
+              </small>
+            </div>
+            <Badge tone={p.status === "completed" ? "green" : "blue"}>
+              {statusText[p.status] || p.status}
+            </Badge>
+            <Icon name="right" />
+          </button>
+        ))}
       </div>
+      {!!ctx.management.projects.length && !projects.length && (
+        <p className="list-empty" role="status">
+          {translate("没有匹配结果")}
+        </p>
+      )}
       {!ctx.management.projects.length && (
         <Empty
           title={translate("还没有项目")}

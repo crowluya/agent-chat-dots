@@ -2,7 +2,7 @@
 
 Agent Chat Dots 是 Agent Chat Sol 的公开源码版本，可在自己的电脑或服务器上运行。接入 Multica 后可以使用单聊、协作群、任务和附件。可选接入 Orca 的原生会话和 Bot，也可使用 Paperclip 管理事项。
 
-[GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [版本发布与源码下载](https://github.com/crowluya/agent-chat-dots/releases)
+[GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [v0.2.0 源码下载](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.0) · [变更日志](CHANGELOG.md)
 
 [Tailscale 部署](#通过-tailscale-部署) · [仅本机使用](#仅本机使用) · [功能截图](#功能截图) · [版本与升级](#版本与升级)
 
@@ -73,31 +73,54 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 ![演示群聊的桌面布局，会话列表在左，消息和输入框在中间，群成员在右](docs/images/group-chat.png)
 
-**手机端**在一列显示同一段对话，输入框在底部，左上角可返回会话列表。
+**手机端**点击「我 → 设置 → 外观主题」切换样式。下图从左到右为微信、QQ 和 WhatsApp 深色模式。主题和深浅色可分别选择。
 
-![演示群聊的手机单列布局，上方是消息，下方是输入框](docs/images/group-chat-mobile.png)
+<p>
+  <img src="docs/images/group-chat-mobile.png" width="31%" alt="微信风格群聊">
+  <img src="docs/images/qq.png" width="31%" alt="QQ 风格群聊">
+  <img src="docs/images/whatsapp.png" width="31%" alt="WhatsApp 风格深色群聊">
+</p>
+
+### 群内引用和切换模型
+
+在[已配置 Orca 的混合群](#在-multica-协作群中使用-orca-bot)中，点击 Bot 回复下方的「引用」。有管理权限时，点击引用卡片的模型名，选好模型和推理强度，再点「保存并应用到本群」。新设置会更新 Bot 默认值，当前群的下次回复也会使用它，其他已有会话保持原配置。
+
+<p>
+  <img src="docs/images/group-quote.png" width="38%" alt="引用卡片内查看 Bot 和模型">
+  <img src="docs/images/group-model.png" width="38%" alt="在本群应用模型与推理强度">
+</p>
+
+### 按目标推进工作
+
+在混合群里选中支持目标模式的 Codex Bot，点「按目标推进工作」，写清交付物和验收条件后发送。例如「检查登录页在桌面和手机上的布局，列出每个问题的复现步骤」。展开输入框上方的目标栏可以查看进度、暂停、编辑或清除该成员的目标。
+
+![混合群内的 Codex Bot 目标与控制按钮](docs/images/group-goal.png)
 
 ### 运行时
 
-在「运行时」查看 Codex、Claude Code、Devin 等运行时的在线状态、设备信息、关联智能体和 Token 用量。
+在「运行时」按电脑展开或收起分组，查看 Codex、Claude Code、Devin 等运行时的在线状态、设备信息、关联智能体和 Token 用量。
 
 ![运行时列表与 Codex 运行时详情](docs/images/runtimes.png)
 
 ### 智能体
 
-在「智能体」搜索并查看智能体。图中用前端工程师、代码审阅员和测试工程师演示不同的工作角色。
+在「智能体 → Multica」查看每个成员的状态、职责和关联项目。
 
 ![演示工作区的智能体列表](docs/images/agents.png)
 
+在「智能体 → Orca」选择有管理权限的 Bot，可修改名称、默认模型、计划、事项及用途。
+
+![Orca Bot 基本设置和计划](docs/images/orca-bot.png)
+
 ### 私聊
 
-打开一个智能体的会话即可发送消息、查看历史、预览附件。示例展示与前端工程师验收移动端登录页，以及以 Markdown 列表返回的检查项。
+打开一个智能体的会话即可发送消息、查看历史、预览附件。示例展示与 Mira 核对移动端体验，以及以 Markdown 列表返回的检查项。
 
-![与前端工程师私聊并查看检查结果](docs/images/direct-chat.png)
+![与 Mira 私聊并查看检查结果](docs/images/direct-chat.png)
 
 ### 群聊接力
 
-智能体可以在回复中 `@` 另一位群成员继续处理。示例展示前端工程师把检查交给代码审阅员，成员开始回复后，用户仍可点击「停止接力」。
+智能体可以在回复中 `@` 另一位群成员继续处理。示例中 Mira 把检查交给代码审阅员，用户可以在转交状态旁点击「停止」。
 
 ![代码审阅员正在接力，消息下方可停止接力](docs/images/group-handoff.png)
 
@@ -109,11 +132,11 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 在「统计 → Token 用量」查看用量趋势，支持按小时、按日或按周查看，也可导出 CSV。
 
-![按小时查看 Token 用量趋势](docs/images/token-usage.png)
+![近 30 天的 Token 用量趋势](docs/images/token-usage.png)
 
 ### 其他功能
 
-工作台可查看项目、事项和自动化。运行时文件面板可浏览目录和预览文件。外观支持深色模式和跟随系统。
+工作台可查看项目、事项和自动化。私聊中的事项结果默认折叠，摘要卡显示状态和附件。群聊保留群自动化结果，不再自动推送普通事项结果。运行时文件面板可浏览目录和预览文件。外观支持深色模式和跟随系统。
 
 ### 多语言界面
 
@@ -136,7 +159,7 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 ## 版本与升级
 
-[主分支](https://github.com/crowluya/agent-chat-dots/tree/main)提供最新公开源码、文档和截图。[v0.1.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.1.0)提供首发源码快照，可下载 ZIP 或 tar.gz。GitHub 上的新提交需要在你的主机上拉取、构建并重新启动服务才会生效。
+[主分支](https://github.com/crowluya/agent-chat-dots/tree/main)提供最新公开源码、文档和截图。[v0.2.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.0) 提供本次发布的 ZIP 和 tar.gz 源码包。[v0.1.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.1.0) 仍可下载。GitHub 上的新提交需要在你的主机上拉取、构建并重新启动服务才会生效。
 
 从 Git 主分支以前台方式运行时，先停止旧进程。要保留会话和配置，按[备份步骤](docs/deployment.md#备份升级与回滚)保存原来的应用数据和配置，然后在代码目录更新。
 
@@ -147,6 +170,8 @@ npm run build
 ```
 
 再用原来的配置启动。若已通过系统服务托管，请按[部署指南](docs/deployment.md#备份升级与回滚)从新版本目录安装并验收。在默认配置下，`http://127.0.0.1:4481/readyz` 应返回 `{"status":"ok"}`，随后打开网页验证登录和聊天。
+
+如需回滚，先停止新版，用升级前的备份恢复到独立数据目录，再用旧代码、旧配置启动。
 
 如果要同时运行原来的 Sol 和 Dots，为两个实例分别分配监听端口（`PORT`）和独立的数据目录（`APP_DATA_DIR`），并使用独立的服务配置。原生托管脚本沿用旧版的服务标识，一套注册对应一个实例。
 
@@ -188,3 +213,16 @@ Agent Chat Dots 代码采用 [MIT 许可证](LICENSE)。随项目分发的第三
 为指定用户和工作区配置 `createBots: true` 后，可在网页的「新建 Orca 会话」里创建 Orca 原生 Bot。角色模板预填可编辑的目标与工作设定，写入 Bot 的 `SOUL.md`。原生 Bot 会启动首次问候。网页将新 Bot 的访问和设置权限记录在同一用户及工作区的授权中。设定补全使用已有的 DeepSeek 补全配置，点击时只提交表单里的目标和设定。
 
 配对文件由服务账号拥有并设为 `0600`，只写入一个 Orca **runtime** 配对链接。配对链接包含凭据，服务端通过同一 Orca 运行时的 E2EE v2 通道使用它。地址使用 `127.0.0.1` 或 `::1`。运行时可通过 Orca 官方 `orca serve --bind 127.0.0.1 --pairing-address 127.0.0.1 --refuse-public --json` 固定在本机。桌面 Orca 的首次网络配对可能扩大监听范围。依赖 Mac 上 `/Applications/Orca.app` 自带的 E2EE v2 组件，更新 Orca 后需重新核对配对协议。代理须为 `/app/orca/*/events` 关闭响应缓冲。没有 `pairingFile` 时可继续使用 Unix 套接字的单聊和历史同步。
+
+### 在 Multica 协作群中使用 Orca Bot
+
+先完成上面的本机配对和授权。在 Dots 服务的环境配置中开启混合群，保存后重启。下例只对一个现有群开放，请替换成你的群 ID。
+
+```dotenv
+AGENT_CHAT_GROUP_ORCA_BOTS=1
+AGENT_CHAT_GROUP_ORCA_ALLOWLIST=33333333-3333-4333-8333-333333333333
+```
+
+多个 ID 用英文逗号分隔。启用混合群后，留空允许所有符合条件的群使用此功能。进入「群信息 → 成员」添加已授权的 Bot，用 `@` 指定接收者。只有获准管理的 Bot 才能修改设置，`manageBotIds` 应包含在 `botIds` 中。
+
+如需复用 Multica 接力会话，先验证上游支持原生会话恢复，再单独开启 `AGENT_CHAT_REUSE_HANDOFF_SESSION=1`。此项默认关闭，使用混合群无需开启。

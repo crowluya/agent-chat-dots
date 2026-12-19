@@ -2,6 +2,8 @@ import {
   useChatCompletion,
   type CompletionContext,
 } from "./use-chat-completion";
+import { useChatInputHistory } from "./use-chat-input-history";
+import type { ChatInputHistory } from "./chat-input-history";
 import { t as translate } from "./i18n.ts";
 import {
   forwardRef,
@@ -13,6 +15,11 @@ import {
   useState,
 } from "react";
 import type { Agent, Attachment } from "./api";
+import {
+  groupMentionKey,
+  groupMentionTarget,
+  isOrcaMemberKey,
+} from "./group-members";
 import { createPortal } from "react-dom";
 import { useFile } from "./attachment-preview";
 import {
@@ -91,7 +98,7 @@ export function editorMarkdown(node: Node): string {
       filename: node.dataset.imageName || translate("图片"),
     } as Attachment);
   if (node.dataset.agentId)
-    return `[@${(node.textContent || "").replace(/^@/, "").replace(/[\[\]\\\n]/g, "")}](mention://agent/${node.dataset.agentId})`;
+    return `[@${(node.textContent || "").replace(/^@/, "").replace(/[\[\]\\\n]/g, "")}](${groupMentionTarget(node.dataset.agentId)})`;
   if (node.tagName === "BR") return "\n";
   const text = Array.from(node.childNodes).map(editorMarkdown).join("");
   if (["B", "STRONG"].includes(node.tagName)) return text ? `**${text}**` : "";
@@ -119,11 +126,13 @@ function loadMarkdown(
       return;
     }
     const pattern =
-      /\[@([^\]\n]+)\]\(mention:\/\/agent\/([a-f0-9-]{36})\)|\*\*\*([^\n]+?)\*\*\*|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|`([^`\n]+)`/gi;
+      /\[@([^\]\n]+)\]\(mention:\/\/((?:agent|orca-bot)\/[a-f0-9-]{36})\)|\*\*\*([^\n]+?)\*\*\*|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|`([^`\n]+)`/gi;
     let at = 0;
     for (const m of text.matchAll(pattern)) {
       parent.appendChild(document.createTextNode(text.slice(at, m.index)));
-      const agent = m[2] && agents.find((a) => a.id === m[2]);
+      const [kind, id] = m[2]?.split("/") ?? [];
+      const agent =
+        id && agents.find((a) => a.id === groupMentionKey(kind, id));
       if (agent) parent.appendChild(mentionChip(agent));
       else if (m[2]) parent.appendChild(document.createTextNode(m[0]));
       else {
@@ -173,6 +182,8 @@ export const GroupRichEditor = forwardRef<
   {
     value: string;
     completionContext?: CompletionContext;
+    inputHistory?: ChatInputHistory;
+    onRecall?: (value: string) => void;
     onChange: (value: string) => void;
     onSend: () => void;
     onFiles: (
@@ -194,7 +205,9 @@ export const GroupRichEditor = forwardRef<
   {
     value,
     completionContext,
+    inputHistory,
     onChange,
+    onRecall = onChange,
     onSend,
     onFiles,
     onMention,
@@ -217,6 +230,7 @@ export const GroupRichEditor = forwardRef<
   const [imageHosts, setImageHosts] = useState<HTMLElement[]>([]);
   const mounted = useRef(true);
   const composing = useRef(false);
+  const history = useChatInputHistory(disabled ? undefined : inputHistory);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -354,6 +368,7 @@ export const GroupRichEditor = forwardRef<
   };
   const changed = (clearEmpty = false) => {
     if (!root.current) return;
+    history.reset();
     clearGhost();
     const hasImage = root.current.querySelector(
       "[data-image-id], [data-pending-image]",
@@ -618,7 +633,9 @@ export const GroupRichEditor = forwardRef<
                 onClick={() => choose(a)}
               >
                 <span>@{a.name}</span>
-                <small>{translate("本条回应")}</small>
+                <small>
+                  {isOrcaMemberKey(a.id) ? "Orca Bot" : translate("本条回应")}
+                </small>
               </button>
             ))
           ) : (
@@ -683,6 +700,7 @@ export const GroupRichEditor = forwardRef<
         onCopy={(e) => copy(e)}
         onCut={(e) => copy(e, true)}
         onBlur={() => {
+          history.reset();
           clearGhost();
           setFocused(false);
           setIme(false);
@@ -723,6 +741,44 @@ export const GroupRichEditor = forwardRef<
               return;
             }
           }
+          if (inputHistory && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            const editor = e.currentTarget;
+            const selection = getSelection();
+            if (
+              selection?.rangeCount &&
+              editor.contains(selection.anchorNode) &&
+              editor.contains(selection.focusNode)
+            ) {
+              const start = selection.getRangeAt(0).cloneRange();
+              const collapsed = start.collapsed;
+              start.setStart(editor, 0);
+              if (
+                (!value && !editor.textContent) ||
+                (collapsed &&
+                  !start.toString() &&
+                  !start
+                    .cloneContents()
+                    .querySelector("br, [data-image-id], [data-pending-image]"))
+              ) {
+                const recalled = history.move(e, value);
+                if (recalled !== undefined) {
+                  clearGhost();
+                  completion.dismiss();
+                  loadMarkdown(editor, recalled, agents, files);
+                  last.current = recalled;
+                  refreshImages();
+                  start.selectNodeContents(editor);
+                  start.collapse(true);
+                  selection.removeAllRanges();
+                  selection.addRange(start);
+                  remember();
+                  updateCaret();
+                  onRecall(recalled);
+                  return;
+                }
+              }
+            }
+          }
           if (
             e.key === "Tab" &&
             !e.shiftKey &&
@@ -744,6 +800,7 @@ export const GroupRichEditor = forwardRef<
           }
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
+            history.reset();
             onSend();
           }
         }}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getLocale, t as translate } from "./i18n.ts";
 import { formatTokenCount } from "./token-count-format";
 import { formatMillions, usageChartScale } from "./usage-date-range";
@@ -19,6 +19,11 @@ export function UsageTrend({
 }) {
   const [active, setActive] = useState<string | null>(null);
   const scale = usageChartScale(points.map(([, value]) => value));
+  const peakButton = useRef<HTMLButtonElement>(null);
+  const peak = points.reduce<[string, number] | undefined>(
+    (best, p) => (!best || p[1] > best[1] ? p : best),
+    undefined,
+  );
   const selected = points.find(([date]) => date === active);
   const description = ([date, value]: [string, number]) =>
     translate("{0}：{1} Tokens（精确 {2}）", [
@@ -41,6 +46,20 @@ export function UsageTrend({
             ? translate("单位：M（百万 Tokens）")
             : translate("单位：K（千 Tokens）")}
         </span>
+        {peak && (
+          <button
+            type="button"
+            className="usage-peak"
+            onClick={() => {
+              const bar = peakButton.current;
+              bar?.focus({ preventScroll: true });
+              bar?.scrollIntoView({ block: "nearest", inline: "center" });
+            }}
+          >
+            {translate("峰值")} · {hourly ? peak[0].slice(-5) : peak[0]} ·{" "}
+            {formatTokenCount(peak[1], "exact")}
+          </button>
+        )}
         <span role="status">
           {selected
             ? description(selected)
@@ -59,7 +78,9 @@ export function UsageTrend({
         <div className="usage-plot-scroll">
           <div
             className="native-token-chart"
-            style={{ minWidth: `${Math.max(240, points.length * 24)}px` }}
+            style={{
+              minWidth: `${Math.max(240, points.length * (weekly ? 52 : 40))}px`,
+            }}
           >
             <div className="usage-grid" aria-hidden="true">
               {scale.ticks.map((value) => (
@@ -68,13 +89,18 @@ export function UsageTrend({
             </div>
             {points.map((point) => (
               <button
+                ref={point === peak ? peakButton : undefined}
                 key={point[0]}
                 type="button"
                 className="native-token-bar"
                 title={description(point)}
                 aria-label={description(point)}
+                data-selected={selected === point || undefined}
+                onClick={() => setActive(point[0])}
                 onMouseEnter={() => setActive(point[0])}
-                onMouseLeave={() => setActive(null)}
+                onMouseLeave={(e) => {
+                  if (!e.currentTarget.matches(":focus")) setActive(null);
+                }}
                 onFocus={() => setActive(point[0])}
                 onBlur={() => setActive(null)}
               >

@@ -90,7 +90,7 @@ type ChatInfo = {
 const initialChats: ChatInfo[] = [
   {
     id: "group-fruit",
-    title: "AI Fruit 开发协作群",
+    title: "Demo Studio 开发协作群",
     icon: "users",
     color: "teal",
     summary: "测试助手：已完成冒烟测试，3 个…",
@@ -774,7 +774,7 @@ export function PrototypeApp() {
                 </button>
                 <dl className="compact-dl">
                   <dt>项目</dt>
-                  <dd>AI Fruit 网站重构</dd>
+                  <dd>Demo Studio 网站重构</dd>
                   <dt>执行智能体</dt>
                   <dd>前端开发助手</dd>
                   <dt>状态</dt>
@@ -921,7 +921,7 @@ export function PrototypeApp() {
                 <details open>
                   <summary>
                     <Icon name="folder" size={15} />
-                    AI Fruit 网站重构
+                    Demo Studio 网站重构
                   </summary>
                   <details open>
                     <summary>
@@ -931,7 +931,7 @@ export function PrototypeApp() {
                     <button
                       onClick={() => demoAction("GitHub 仓库", "resources")}
                     >
-                      github.com/ai-fruit/web <Icon name="external" size={13} />
+                      github.com/example/web <Icon name="external" size={13} />
                     </button>
                   </details>
                   <details open>
@@ -1056,7 +1056,7 @@ export function PrototypeApp() {
               >
                 <Avatar icon="apple" color="peach" size="small" />
                 <span>
-                  <strong>AI Fruit 网站重构</strong>
+                  <strong>Demo Studio 网站重构</strong>
                   <small>前端重构 · 2025.03.01 – 2025.05.30</small>
                 </span>
                 <Icon name="right" size={15} />
@@ -1831,7 +1831,7 @@ export function PrototypeApp() {
                 </button>
               ))}
               <h4>关联群聊（2）</h4>
-              {["AI Fruit 开发协作群", "技术方案评审群"].map((t, i) => (
+              {["Demo Studio 开发协作群", "技术方案评审群"].map((t, i) => (
                 <button
                   className="compact-row"
                   key={t}
@@ -2602,7 +2602,7 @@ export function PrototypeApp() {
               </div>
               <div className="runtime-facts">
                 <div>
-                  所有者<strong>s1107308633</strong>
+                  所有者<strong>Demo Owner</strong>
                 </div>
                 <div>
                   设备<strong>Mac Studio</strong>

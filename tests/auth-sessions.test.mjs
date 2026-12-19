@@ -46,7 +46,7 @@ test("encrypted sessions survive shutdown with stable identity, but runtime auth
   });
   assert.equal(restored.get(id).token, session.token);
   assert.equal(restored.get(id).generation, generation);
-  assert.equal(restored.get(id).workspaces.size, 0);
+  assert.equal(Object.hasOwn(restored.get(id), "workspaces"), false);
   assert.equal(restored.get(id).connections.size, 0);
   restored.delete(id);
   restored.close();

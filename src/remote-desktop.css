@@ -6,9 +6,6 @@
 .live-app .chat-header .header-actions > .vnc-open-button {
   display: inline-flex;
 }
-.live-app .issue-group-room .chat-header .header-actions > .vnc-open-button {
-  display: inline-flex;
-}
 .remote-desktop-member {
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);

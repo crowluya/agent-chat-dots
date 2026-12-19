@@ -181,6 +181,19 @@ function FileBrowser({
     [error, setError] = useState("");
   const [preview, setPreview] = useState<FilePreview | null>(null),
     [opening, setOpening] = useState("");
+  const [failedPath, setFailedPath] = useState("");
+  const tree = useRef<HTMLElement>(null);
+  const selectedPath = opening || failedPath || preview?.path;
+  function returnToTree() {
+    setMobilePreview(false);
+    requestAnimationFrame(() => {
+      const entry = tree.current?.querySelector<HTMLElement>(
+        '[aria-current="true"]',
+      );
+      (entry || tree.current)?.focus({ preventScroll: true });
+      entry?.scrollIntoView({ block: "nearest" });
+    });
+  }
   const [mobilePreview, setMobilePreview] = useState(false);
   const context = `${root}:${binding?.binding_version || ""}`;
   const active = useRef(context);
@@ -318,6 +331,7 @@ function FileBrowser({
     setExpanded(new Set([""]));
     setPreview(null);
     setOpening("");
+    setFailedPath("");
     setMobilePreview(false);
     openGeneration.current++;
     if (root) void loadDirectory("");
@@ -326,6 +340,7 @@ function FileBrowser({
     if (!binding) return;
     const generation = ++openGeneration.current;
     setError("");
+    setFailedPath("");
     setOpening(path);
     setPreview(null);
     setMobilePreview(true);
@@ -339,7 +354,14 @@ function FileBrowser({
       });
       if (generation === openGeneration.current) setPreview(value);
     } catch (e) {
-      if (generation === openGeneration.current) fail(e);
+      if (
+        generation === openGeneration.current &&
+        mounted.current &&
+        !(e instanceof DOMException && e.name === "AbortError")
+      ) {
+        setFailedPath(path);
+        fail(e);
+      }
     } finally {
       if (mounted.current && generation === openGeneration.current)
         setOpening("");
@@ -362,14 +384,14 @@ function FileBrowser({
         {page?.entries.map((entry: FileEntry) => (
           <li key={entry.path}>
             <button
-              className={`runtime-files-entry ${preview?.path === entry.path ? "selected" : ""}`}
+              className={`runtime-files-entry ${selectedPath === entry.path ? "selected" : ""}`}
               style={{ paddingInlineStart: `${12 + depth * 16}px` }}
               aria-expanded={
                 entry.kind === "directory"
                   ? expanded.has(entry.path)
                   : undefined
               }
-              aria-current={preview?.path === entry.path ? "true" : undefined}
+              aria-current={selectedPath === entry.path ? "true" : undefined}
               disabled={!["directory", "file"].includes(entry.kind)}
               onClick={() =>
                 entry.kind === "directory"
@@ -502,7 +524,12 @@ function FileBrowser({
           <div
             className={`runtime-files-body ${mobilePreview ? "show-preview" : ""}`}
           >
-            <nav className="runtime-files-tree" aria-label={t("文件目录树")}>
+            <nav
+              ref={tree}
+              tabIndex={-1}
+              className="runtime-files-tree"
+              aria-label={t("文件目录树")}
+            >
               {folder("", 0)}
             </nav>
             <ResizeHandle
@@ -519,15 +546,25 @@ function FileBrowser({
               aria-label={t("文件预览")}
             >
               <div className="runtime-files-preview-bar">
-                <button
-                  className="runtime-files-back"
-                  onClick={() => setMobilePreview(false)}
-                >
+                <button className="runtime-files-back" onClick={returnToTree}>
                   <Icon name="left" size={16} />
                   {t("返回目录")}
                 </button>
-                <span title={preview?.path || opening}>
-                  {preview?.path || opening || t("文件预览")}
+                <span className="file-location" title={selectedPath}>
+                  {selectedPath ? (
+                    <>
+                      <small>
+                        {binding.roots.find((r) => r.id === root)?.label} /{" "}
+                        {selectedPath.slice(
+                          0,
+                          selectedPath.lastIndexOf("/") + 1,
+                        )}
+                      </small>
+                      <strong>{selectedPath.split("/").at(-1)}</strong>
+                    </>
+                  ) : (
+                    t("文件预览")
+                  )}
                 </span>
                 {preview && (
                   <IconButton
@@ -541,6 +578,16 @@ function FileBrowser({
                 <p className="runtime-files-empty" role="status">
                   {t("正在读取…")}
                 </p>
+              ) : failedPath ? (
+                <div className="runtime-files-empty">
+                  <Icon name="alert" size={30} />
+                  <button
+                    className="button"
+                    onClick={() => void openFile(failedPath)}
+                  >
+                    {t("重试预览")}
+                  </button>
+                </div>
               ) : preview ? (
                 <RuntimeReadingPreview
                   key={JSON.stringify([

@@ -11,6 +11,11 @@ import {
   resourceFingerprint,
 } from "./group-resources.mjs";
 import { resolveGroupLinks, squadDetails } from "./group-directory.mjs";
+import {
+  groupMembers,
+  multicaMember,
+  parseGroupMembers,
+} from "./group-members.mjs";
 
 const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
@@ -28,11 +33,12 @@ const ids = (value, label, limit) => {
 // Only app-owned group configuration lives here. Messages, tasks, projects and
 // their permissions remain authoritative in Multica. Single-process storage.
 export class GroupStore {
-  constructor(file, { connectionId = DEFAULT_CONNECTION } = {}) {
+  constructor(file, { connectionId = DEFAULT_CONNECTION, orcaGroups } = {}) {
     this.connectionId = connectionId;
     this.file = file;
     this.tail = Promise.resolve();
     this.operations = new Map();
+    this.orcaGroups = orcaGroups;
   }
   scopeKey(user, workspace) {
     return scopeIdentity(this.connectionId, user, workspace);
@@ -269,11 +275,43 @@ export class GroupStore {
           fail(400, "群名称格式无效");
         const title = (data.title ?? group?.title ?? "").trim();
         if (!title || title.length > 100) fail(400, "群名称需要 1–100 个字符");
+        const oldMembers = groupMembers(group);
+        const requested = Object.hasOwn(data, "members")
+          ? parseGroupMembers(data.members)
+          : null;
+        const orca = (requested ?? oldMembers).filter(
+          (member) => member.source === "orca",
+        );
+        const oldOrca = new Map(
+          oldMembers
+            .filter((member) => member.source === "orca")
+            .map((member) => [member.key, member]),
+        );
+        for (const member of orca) {
+          if (oldOrca.has(member.key)) {
+            member.name = oldOrca.get(member.key).name;
+          } else {
+            if (!this.orcaGroups?.enabled(id))
+              fail(403, "此群未开放 Orca Bot 成员");
+            const bot = await this.orcaGroups.authorize(
+              { user, workspace },
+              member.native_id,
+            );
+            member.name = bot.name;
+          }
+        }
         let agentIDs = ids(
-          data.agent_ids ?? group?.agent_ids ?? [],
+          requested
+            ?.filter((member) => member.source === "multica")
+            .map((member) => member.native_id) ??
+            data.agent_ids ??
+            group?.agent_ids ??
+            [],
           "群成员",
           30,
         );
+        if (agentIDs.some((agent) => agent.startsWith("orca:")))
+          fail(400, "Orca Bot 必须使用群成员标识");
         const projectIDs = ids(
           data.project_ids ?? group?.project_ids ?? [],
           "关联项目",
@@ -314,18 +352,20 @@ export class GroupStore {
           squadIDs = links.squad_ids;
           projectSquads = links.project_squads;
         }
-        const captain = data.captain_id ?? group?.captain_id ?? agentIDs[0];
+        const members = [...agentIDs.map(multicaMember), ...orca];
+        const captain = data.captain_id ?? group?.captain_id ?? members[0]?.key;
         if (
-          !agentIDs.length ||
-          agentIDs.length > 30 ||
+          !members.length ||
+          members.length > 30 ||
           projectIDs.length > 10 ||
-          !agentIDs.includes(captain)
+          !members.some((member) => member.key === captain)
         )
           fail(400, "请选择至少一个成员和群队长");
         // Historical groups must remain pinnable/archivable even when a member
         // or project is no longer available. Validate references when edited.
         if (
           !group ||
+          requested ||
           Object.hasOwn(data, "agent_ids") ||
           Object.hasOwn(data, "captain_id")
         ) {
@@ -383,6 +423,7 @@ export class GroupStore {
           share_history: data.share_history ?? group?.share_history ?? true,
           revision: (group?.revision || 0) + 1,
           agent_ids: agentIDs,
+          ...(requested || group?.members ? { members } : {}),
           project_ids: projectIDs,
           squad_ids: squadIDs,
           project_squads: projectSquads,

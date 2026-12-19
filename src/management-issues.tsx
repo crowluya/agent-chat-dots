@@ -262,6 +262,7 @@ export function IssueDialog({
       : undefined;
   return [
     <Modal
+      className="issue-editor"
       key="issue"
       title={issue?.identifier || translate("Issue 详情")}
       onClose={onClose}
@@ -275,6 +276,32 @@ export function IssueDialog({
         {issue && (
           <>
             <h2>{issue.title}</h2>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={suppress}
+                onChange={(e) => setSuppress(e.target.checked)}
+              />
+              {translate("本次修改暂不启动 Agent")}
+            </label>
+            {suppress && !can(capabilities, "issues.preventExecution") && (
+              <p>
+                {translate(
+                  capabilities["issues.preventExecution"]?.reason ||
+                    "当前连接无法保证不启动 Agent，将拒绝此修改。",
+                )}
+              </p>
+            )}
+            {can(capabilities, "issues.update") &&
+              (!suppress || can(capabilities, "issues.preventExecution")) && (
+                <p className="issue-write-notice" role="status">
+                  {suppress
+                    ? translate("属性修改会立即保存。")
+                    : translate(
+                        "属性修改会立即保存，修改或发表评论可能唤醒 Agent。",
+                      )}
+                </p>
+              )}
             <State
               loading={options.loading}
               error={options.error}
@@ -361,22 +388,6 @@ export function IssueDialog({
                 </label>
               </div>
             </State>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={suppress}
-                onChange={(e) => setSuppress(e.target.checked)}
-              />
-              {translate("本次修改暂不启动 Agent")}
-            </label>
-            {suppress && !can(capabilities, "issues.preventExecution") && (
-              <p>
-                {translate(
-                  capabilities["issues.preventExecution"]?.reason ||
-                    "当前连接无法保证不启动 Agent，将拒绝此修改。",
-                )}
-              </p>
-            )}
             <section className="issue-description">
               <IssueMarkdown
                 text={
@@ -463,6 +474,13 @@ export function IssueDialog({
                       placeholder={translate("记录进展或讨论下一步…")}
                     />
                   </label>
+                  {!suppress && (
+                    <p role="status">
+                      {translate(
+                        "允许后端原生执行和唤醒；保存不代表执行完成。",
+                      )}
+                    </p>
+                  )}
                   <Button
                     primary
                     disabled={
@@ -595,6 +613,7 @@ export function IssuesModule({
           ).map(([value, label]) => (
             <button
               key={value}
+              aria-pressed={scope === value}
               className={scope === value ? "active" : ""}
               onClick={() => changeFilter(() => setScope(value))}
             >
@@ -620,10 +639,25 @@ export function IssuesModule({
           ))}
         </select>
       </div>
+      {(search || status || scope !== "all") && (
+        <Button
+          icon="x"
+          className="reset-issue-filters"
+          onClick={() =>
+            changeFilter(() => {
+              setSearch("");
+              setStatus("");
+              setScope("all");
+            })
+          }
+        >
+          {translate("重置筛选")}
+        </Button>
+      )}
       {options.error && <p role="alert">{options.error}</p>}
       <State loading={query.loading} error={query.error} retry={query.reload}>
         <div className="issue-table-scroll">
-          <table className="live-issue-table">
+          <table className="live-issue-table issues-list">
             <thead>
               <tr>
                 <th>Issue</th>
@@ -652,7 +686,7 @@ export function IssuesModule({
                         ?.label || i.status}
                     </Badge>
                   </td>
-                  <td>
+                  <td data-label={translate("负责人")}>
                     {options.data.assignees.find(
                       (a) => assigneeKey(a) === assigneeKey(i.assignee),
                     )?.name ||
@@ -660,8 +694,11 @@ export function IssuesModule({
                         ? translate("当前负责人")
                         : translate("未分配"))}
                   </td>
-                  <td>{i.priority}</td>
-                  <td>{date(i.updatedAt)}</td>
+                  <td data-label={translate("优先级")}>
+                    {options.data.priorities.find((p) => p.value === i.priority)
+                      ?.label || i.priority}
+                  </td>
+                  <td data-label={translate("更新")}>{date(i.updatedAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -785,7 +822,7 @@ function IssueCreate({
             ))}
           </select>
         </label>
-        <label className="check">
+        <label className="checkbox-label">
           <input
             type="checkbox"
             checked={suppress}

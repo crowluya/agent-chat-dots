@@ -89,7 +89,10 @@ export function createChatSessionCache(
     );
   const checkedGroups = new WeakMap<object, number>();
   const listeners = new Map<string, Set<() => void>>();
-  const notify = (kind: string, key: string) => {
+  type HistoryListener = (kind: "direct" | "group", key: string) => void;
+  const observers = new Set<HistoryListener>();
+  const notify = (kind: "direct" | "group", key: string) => {
+    for (const listener of observers) listener(kind, key);
     for (const listener of listeners.get(`${kind}:${key}`) || []) listener();
   };
   const directBucket = make<DirectHistorySnapshot>(
@@ -276,6 +279,12 @@ export function createChatSessionCache(
   return {
     pages,
     composers,
+    onHistory(listener: HistoryListener) {
+      observers.add(listener);
+      return () => {
+        observers.delete(listener);
+      };
+    },
     subscribe(kind: "direct" | "group", key: string, listener: () => void) {
       const id = `${kind}:${key}`,
         set = listeners.get(id) || new Set();

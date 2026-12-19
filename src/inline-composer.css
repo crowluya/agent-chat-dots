@@ -195,3 +195,31 @@
 .group-rich-input:has(.chat-completion-empty) .group-rich-editor:empty::before {
   content: none;
 }
+
+@media (max-width: 760px) {
+  /* Leave room inside the 45% composer cap for hints, controls and safe area. */
+  .live-app .direct-chat-room .group-rich-editor {
+    max-height: clamp(45px, calc(var(--app-height, 100dvh) * 0.22), 180px);
+  }
+  .live-app .direct-chat-room .composer-wrap:focus-within {
+    max-height: 65%;
+  }
+  .live-app .composer .chat-completion-controls {
+    gap: 6px;
+    flex-wrap: wrap;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .live-app .composer .chat-completion-controls button {
+    flex: none;
+    min-height: 32px;
+    white-space: nowrap;
+  }
+  .live-app .composer .chat-completion-controls span:not(:empty) {
+    flex: 1 1 88px;
+    overflow-wrap: anywhere;
+  }
+}
+.live-app .composer:focus-within {
+  border-color: var(--accent);
+}

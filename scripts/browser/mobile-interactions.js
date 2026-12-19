@@ -54,8 +54,8 @@ async (page) => {
  await page.screenshot({path:'output/mobile-sid767/tools-expanded-390.png'}); results.push({tools:'running/result remains active → next segment → completed one-line → reopen; manual expansion retained'});
  await page.goto(base+'/#/agents');
  await page.locator('.agent-select').first().waitFor({state:'visible'});
- await page.getByRole('button',{name:'设为常用Mika',exact:true}).click();
- await page.reload(); await page.getByRole('button',{name:'取消常用Mika',exact:true}).waitFor();
+ await page.getByRole('button',{name:'设为常用Mira',exact:true}).click();
+ await page.reload(); await page.getByRole('button',{name:'取消常用Mira',exact:true}).waitFor();
  await page.getByRole('button',{name:'智能体分组',exact:true}).click();
  await page.getByRole('dialog').getByRole('textbox').fill('隔离分组');
  await page.locator('.agent-group-choice input').first().check(); await page.getByRole('button',{name:'保存分组'}).click();

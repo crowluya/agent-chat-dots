@@ -8,7 +8,7 @@ import {
 } from "../src/issue-reference-model.ts";
 
 const issue = {
-  id: "01a18aee-bda0-788b-8833-729b68e63ea2",
+  id: "dec00000-0000-4000-8000-000000000002",
   identifier: "SID-822",
 };
 test("decorated links and plain issue keys resolve to one real issue in saved and streamed replies", () => {

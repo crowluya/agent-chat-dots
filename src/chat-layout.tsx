@@ -2,6 +2,7 @@ import { t as translate } from "./i18n.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 export const PANEL_DEFAULTS = { sidebar: 280, drawer: 300, composer: 190 };
+const compactDefaults = { ...PANEL_DEFAULTS, composer: 120 };
 export type Panel = keyof typeof PANEL_DEFAULTS;
 export const clampSize = (value: number, min: number, max: number) =>
   Math.round(
@@ -95,8 +96,13 @@ export function ResizeHandle({
   );
 }
 
-export function useChatLayout(storageKey: string, drawerOpen: boolean) {
-  const [stored, setStored] = useState(PANEL_DEFAULTS);
+export function useChatLayout(
+  storageKey: string,
+  drawerOpen: boolean,
+  compact = false,
+) {
+  const defaults = compact ? compactDefaults : PANEL_DEFAULTS;
+  const [stored, setStored] = useState(defaults);
   const [viewport, setViewport] = useState({
     width: innerWidth,
     height: innerHeight,
@@ -106,16 +112,16 @@ export function useChatLayout(storageKey: string, drawerOpen: boolean) {
       const raw = JSON.parse(localStorage.getItem(storageKey) || "{}");
       setStored(
         Object.fromEntries(
-          Object.entries(PANEL_DEFAULTS).map(([k, v]) => [
+          Object.entries(defaults).map(([k, v]) => [
             k,
             Number.isFinite(raw[k]) ? raw[k] : v,
           ]),
         ) as typeof PANEL_DEFAULTS,
       );
     } catch {
-      setStored(PANEL_DEFAULTS);
+      setStored(defaults);
     }
-  }, [storageKey]);
+  }, [storageKey, defaults]);
   useEffect(() => {
     const update = () =>
       setViewport({ width: innerWidth, height: innerHeight });
@@ -163,7 +169,7 @@ export function useChatLayout(storageKey: string, drawerOpen: boolean) {
       value={sizes[panel]}
       min={limits[panel][0]}
       max={limits[panel][1]}
-      reset={PANEL_DEFAULTS[panel]}
+      reset={defaults[panel]}
       onChange={(value) => change(panel, value)}
     />
   );

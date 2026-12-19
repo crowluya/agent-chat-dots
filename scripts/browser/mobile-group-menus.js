@@ -26,7 +26,7 @@ async (page) => {
     const options = page.locator('.group-send-options-panel');
     const panel = await options.boundingBox();
     check(panel.x >= 0 && panel.x + panel.width <= width && panel.y >= 0 && panel.y + panel.height <= height, 'options panel stays inside viewport');
-    await page.getByRole('combobox',{name:'群消息接收者',exact:true}).selectOption('548b9217-6c79-475b-a344-c066dd153f57');
+    await page.getByRole('combobox',{name:'群消息接收者',exact:true}).selectOption('dec00000-0000-4000-8000-000000000001');
     if (width === 375) await page.screenshot({path:'output/mobile-sid767/group-options-375.png'});
     await page.keyboard.press('Escape');
     check(!await page.locator('.group-send-options').evaluate(e=>e.open), 'Escape closes options');

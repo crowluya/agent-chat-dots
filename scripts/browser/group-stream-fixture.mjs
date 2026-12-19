@@ -1,6 +1,6 @@
 // Synthetic HTTP/native frames only; no production account or task execution.
 const group = "44444444-4444-4444-8444-444444444444",
-  agent = "ee8f7474-7406-4178-b8bc-5085f62f9ec2";
+  agent = "dec00000-0000-4000-8000-000000000000";
 const turnID = "abababab-abab-4bab-8bab-abababababab",
   task = "acacacac-acac-4cac-8cac-acacacacacac";
 let publish = () => {},
@@ -112,7 +112,7 @@ export async function handle(req, res, url, send) {
                     id: "aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae",
                     seq: 2,
                     role: "assistant",
-                    speaker: "Mika",
+                    speaker: "Mira",
                     agent_id: agent,
                     task_id: task,
                     turn_id: turnID,

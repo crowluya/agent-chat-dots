@@ -3,6 +3,8 @@ export type OrcaBot = {
   id: string;
   name: string;
   agent?: string;
+  settingsKey?: string;
+  defaults?: { model: string; effort: string };
   avatar?: string | null;
   paused?: boolean;
   working?: boolean;
@@ -35,6 +37,7 @@ export type OrcaCatalog = {
   agents: string[];
   conversations: OrcaConversation[];
   bots: OrcaBot[];
+  groupCreation?: boolean;
   botAgents?: string[];
 };
 export type OrcaFile = {
@@ -70,7 +73,7 @@ export const MAX_ORCA_GOAL_LENGTH = 4000;
 
 export function orcaGoalCommand(
   text: string,
-): OrcaGoalChange | { kind: "compose" | "edit" } | undefined {
+): OrcaGoalChange | { kind: "compose" } | { kind: "edit" } | undefined {
   const match = /^\/goal(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (!match) return;
   const objective = match[1] || "";
@@ -108,6 +111,7 @@ export type OrcaRoomMessage = {
   operationId?: string;
   botId?: string;
   streaming?: boolean;
+  recallable?: false;
 };
 export type OrcaRoomSnapshot = {
   title: string;
@@ -133,8 +137,15 @@ export type OrcaRoomSnapshot = {
   canAttach?: boolean;
   partial?: boolean;
 };
+export type OrcaQuote = {
+  botId: string;
+  speaker: string;
+  text: string;
+  recipientId?: string;
+};
 export type OrcaDraft = {
   text: string;
+  quote?: OrcaQuote;
   goalMode?: boolean;
   requestId?: string;
   messageId?: string;

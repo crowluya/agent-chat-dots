@@ -105,6 +105,15 @@ export function resetCountdown(instant: string | null, now: number): string {
       ? translate("{0} 小时 {1} 分后重置", [hours, minutes % 60])
       : translate("{0} 分后重置", [minutes]);
 }
+export function needsAttention(p: ProviderQuota) {
+  return Boolean(
+    !["ok", "unconfigured"].includes(p.state) ||
+    (p.resetCards && !["ok", "unconfigured"].includes(p.resetCards.state)) ||
+    p.available === false ||
+    p.windows.some((w) => w.usedPercent !== null && w.usedPercent >= 80) ||
+    p.balances.some((b) => b.amount <= 0),
+  );
+}
 export function quotaSummary(providers: ProviderQuota[], now: number) {
   const ready = providers.filter(
     (p) => p.state === "ok" && (!p.resetCards || p.resetCards.state === "ok"),
@@ -117,14 +126,7 @@ export function quotaSummary(providers: ProviderQuota[], now: number) {
         Date.parse(w.resetsAt) > now &&
         Date.parse(w.resetsAt) - now <= 3 * 86400000,
     ).length;
-  const attention = providers.filter(
-    (p) =>
-      !["ok", "unconfigured"].includes(p.state) ||
-      (p.resetCards && !["ok", "unconfigured"].includes(p.resetCards.state)) ||
-      p.available === false ||
-      p.windows.some((w) => w.usedPercent !== null && w.usedPercent >= 80) ||
-      p.balances.some((b) => b.amount <= 0),
-  ).length;
+  const attention = providers.filter(needsAttention).length;
   return { ready, soon, attention };
 }
 

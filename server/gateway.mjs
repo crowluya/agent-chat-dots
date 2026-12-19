@@ -1,3 +1,5 @@
+import { ResultMonitor, ResultReaders } from "./result-monitor.mjs";
+import { ResultFeed } from "./result-feed.mjs";
 import { orcaEvents } from "./providers/orca/events.mjs";
 import { OrcaError } from "./providers/orca/transport.mjs";
 import { ChatAutocomplete, completionInput } from "./chat-autocomplete.mjs";
@@ -5,7 +7,10 @@ import { AuthSessions } from "./auth-sessions.mjs";
 import { paperclipTransport } from "./providers/paperclip/transport.mjs";
 import { PaperclipManagement } from "./providers/paperclip/management.mjs";
 import { createMulticaCompatibility } from "./providers/multica/http-compatibility.mjs";
-import { multicaGroupPort } from "./providers/multica/group-port.mjs";
+import {
+  isGroupExecutionSession,
+  multicaGroupPort,
+} from "./providers/multica/group-port.mjs";
 import { MulticaUIExtension } from "./providers/multica/ui-extension.mjs";
 import { latestContextUsage } from "./context-usage.mjs";
 import { createServer } from "node:http";
@@ -17,10 +22,11 @@ import { AttachmentThumbnails } from "./attachment-thumbnails.mjs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { GroupStore } from "./groups.mjs";
+import { OrcaGroupBridge } from "./providers/orca/group-bridge.mjs";
 import { sendBuffer } from "./http-response.mjs";
 import { AutopilotAccount } from "./autopilot-account.mjs";
 import { chatOverview } from "./chat-overview.mjs";
-import { IssueGroups } from "./issue-groups.mjs";
+import { GROUP_SYNC_LOGIN_REQUIRED, IssueGroups } from "./issue-groups.mjs";
 import { QuotaService } from "./quota.mjs";
 import { GenerationMetrics } from "./generation-metrics.mjs";
 import { metricsEvents } from "./metrics-events.mjs";
@@ -76,6 +82,8 @@ export function createGateway({
   generationMetrics = new GenerationMetrics(),
   runtimeFileRegistry,
   orcaChat,
+  groupOrcaBots = process.env.AGENT_CHAT_GROUP_ORCA_BOTS === "1",
+  groupOrcaAllowlist = process.env.AGENT_CHAT_GROUP_ORCA_ALLOWLIST || "",
   fileDirectorySettingsOptions,
   managementProvider, // Trusted composition/test seam; never selected by an HTTP request.
   connectionId,
@@ -122,17 +130,28 @@ export function createGateway({
   const groupEvents = new Map();
   const scopeKey = (user, workspace) =>
     JSON.stringify([activeConnectionId, user, workspace]);
-  const notifyGroups = (user, workspace, group) => {
-    const frame = `data: ${JSON.stringify({ type: "chat:group_updated", payload: { group_id: group } })}\n\n`;
+  const emitGroupEvent = (user, workspace, type, payload) => {
+    const frame = `data: ${JSON.stringify({ type, payload })}\n\n`;
     for (const send of groupEvents.get(scopeKey(user, workspace)) || [])
       send(frame);
   };
+  const notifyGroups = (user, workspace, group) =>
+    emitGroupEvent(user, workspace, "chat:group_updated", { group_id: group });
+  const orcaGroups =
+    backend === "multica"
+      ? new OrcaGroupBridge(orcaChat, {
+          enabled: groupOrcaBots,
+          allowlist: groupOrcaAllowlist,
+        })
+      : undefined;
   const groups = new GroupStore(storePath, {
     connectionId: activeConnectionId,
+    orcaGroups,
   });
   const conversations = new IssueGroups({
     file: backend === "multica" ? conversationPath : ":memory:",
     connectionId: activeConnectionId,
+    orcaGroups,
     getGroup: async (user, workspace, id) =>
       (
         await groups.handle({
@@ -146,7 +165,10 @@ export function createGateway({
     bindIssue: (user, workspace, id, issue) =>
       groups.bindIssue(user, workspace, id, issue),
     onChange: notifyGroups,
+    onTurnStream: (user, workspace, payload) =>
+      emitGroupEvent(user, workspace, "chat:group_turn_stream", payload),
   });
+  const results = new ResultFeed(conversations.db);
   const autopilotAccount = new AutopilotAccount(conversations.db, {
     connectionId: activeConnectionId,
   });
@@ -247,11 +269,8 @@ export function createGateway({
       throw Object.assign(new Error("请选择工作区"), { status: 400 });
     const workspaces = await transport.scopes(session);
     const found = workspaces.find((w) => w.id === workspace);
-    if (!found) {
-      sessions.get(session.id)?.workspaces.delete(workspace);
+    if (!found)
       throw Object.assign(new Error("无权访问此工作区"), { status: 403 });
-    }
-    sessions.get(session.id)?.workspaces.add(workspace);
     return found;
   };
 
@@ -304,6 +323,64 @@ export function createGateway({
       status: 403,
     });
   };
+  const readers =
+    backend === "multica"
+      ? new ResultReaders(sessionStorePath, activeConnectionId, target)
+      : null;
+  const monitor =
+    readers &&
+    new ResultMonitor(
+      results,
+      activeConnectionId,
+      async (scope) => {
+        const [, user, workspace] = JSON.parse(scope);
+        let auth = await readers.open(scope);
+        if (!auth) {
+          for (const candidate of [...sessions.values()].reverse()) {
+            const valid = () =>
+              sessions.get(candidate.id)?.generation === candidate.generation &&
+              candidate.expires > Date.now();
+            if (
+              candidate.user.id !== user ||
+              candidate.connectionId !== activeConnectionId ||
+              !valid()
+            )
+              continue;
+            try {
+              await authorizeWorkspace(candidate, workspace);
+              auth = {
+                user,
+                workspace,
+                valid,
+                read: (p) => readUpstream(candidate, p, undefined, workspace),
+              };
+              break;
+            } catch {
+              /* Other signed-in devices may have a current session. */
+            }
+          }
+        }
+        if (!auth) return;
+        const check = () => {
+          if (!auth.valid()) throw Error("后台授权失效");
+        };
+        const orca = (room, suffix = "") => {
+          check();
+          const grant = orcaChat?.access(user, workspace);
+          if (!grant) throw Error("无权访问此 Orca 资源");
+          return orcaChat.handle(
+            grant,
+            room.slice(4) + suffix,
+            "GET",
+            {},
+            null,
+            check,
+          );
+        };
+        return { ...auth, orca, goal: (room) => orca(room, "/goal") };
+      },
+      { hidden: () => conversations.hiddenSessions() },
+    );
   const nativePort = (session, workspace, options) =>
     multicaGroupPort((path, init) =>
       readUpstream(session, path, { ...options, ...init }, workspace),
@@ -314,6 +391,7 @@ export function createGateway({
     authenticationFailure,
     generationMetrics,
     hiddenSessions: () => conversations.hiddenSessions(),
+    onChatSent:(user,workspace,id,task)=>monitor?.track(scopeKey(user,workspace),"direct/"+id,task),
     body,
     json,
     sendBuffer,
@@ -502,7 +580,6 @@ export function createGateway({
           expires: Date.now() + SESSION_MS,
           connections: new Set(),
           overviews: new Map(),
-          workspaces: new Set(),
         });
         if (previous) {
           for (const close of previous.connections) close();
@@ -606,12 +683,14 @@ export function createGateway({
           let closed = false,
             ready = false,
             unsubscribe,
-            ping;
+            ping,
+            checkWorkspace;
           const queued = [];
           const close = () => {
             if (closed) return;
             closed = true;
             clearInterval(ping);
+            clearInterval(checkWorkspace);
             unsubscribe?.();
             session.connections.delete(close);
             listeners?.delete(sendGroup);
@@ -664,6 +743,10 @@ export function createGateway({
           if (listeners) {
             groupEvents.set(scope, listeners);
             listeners.add(sendGroup);
+            if (orcaChat)
+              checkWorkspace = setInterval(() => {
+                void authorizeWorkspace(session, ctx.scopeId).catch(close);
+              }, 20000);
           }
           ping = setInterval(() => {
             if (!closed) res.write(": heartbeat\n\n");
@@ -732,6 +815,28 @@ export function createGateway({
         req.headers["x-app-session"] !== session.generation
       )
         return json(res, 409, { error: "会话已切换，请重新打开页面。" });
+      if (
+        endpoint === "/app/results/monitor" &&
+        readers &&
+        ["POST", "DELETE"].includes(method)
+      ) {
+        const workspace = req.headers["x-workspace-id"];
+        await authorizeWorkspace(session, workspace);
+        const scope = scopeKey(session.user.id, workspace);
+        if (method === "DELETE") readers.revoke(scope);
+        else {
+          const data = JSON.parse((await body(req, 4096)).toString());
+          if (
+            !session.user.email ||
+            !data.code ||
+            typeof data.code !== "string"
+          )
+            return json(res, 400, { error: "请验证本人的邮箱" });
+          await readers.authorize(scope, session.user.email, data.code);
+          void monitor.run(scope).catch(() => {});
+        }
+        return json(res, 200, { continuous: readers.has(scope) });
+      }
       if (endpoint.startsWith("/app/orca/")) {
         const stream = endpoint.match(
           /^\/app\/orca\/(direct|bot|group)\/([a-f0-9]{32})\/events$/,
@@ -800,8 +905,32 @@ export function createGateway({
             data,
             url.searchParams.get("before"),
             assertCurrent,
+            (id, bot) => conversations.orcaModelSession(grant, id, bot),
           );
           assertCurrent();
+          const sent = endpoint.match(
+            /^\/app\/(orca\/(?:direct|bot)\/[a-f0-9]{32})\/(send|goal)$/,
+          );
+          if (method === "POST" && sent) {
+            const scope = scopeKey(session.user.id, workspace);
+            try {
+              if (sent[2] === "send") monitor?.track(scope, sent[1], "orca");
+              else {
+                await results.update(scope, null, {
+                  action: "goal",
+                  room: sent[1],
+                });
+              }
+            } catch {
+              console.warn("Orca result tracking unavailable");
+            }
+          }
+          if (
+            endpoint === "/app/orca/catalog" &&
+            orcaGroups?.enabled(undefined) &&
+            orcaChat.paired
+          )
+            result.groupCreation = true;
           return json(res, 200, result);
         } catch (error) {
           if (error instanceof OrcaError)
@@ -1007,6 +1136,7 @@ export function createGateway({
               record.workspace_id !== workspace ||
               record.creator_id !== session.user.id ||
               record.status === "archived" ||
+              isGroupExecutionSession(record) ||
               conversations.hiddenSessions().has(input.id)
             )
               return json(res, 403, { error: "无权访问此私聊" });
@@ -1256,12 +1386,17 @@ export function createGateway({
         await authorizeWorkspace(session, workspace);
         let closed = false,
           ready = false,
-          unsubscribe;
+          unsubscribe,
+          checkWorkspace;
         const queued = [];
         const scope = scopeKey(session.user.id, workspace),
           listeners = groupEvents.get(scope) || new Set();
         const send = (frame) => {
-          if (!closed) {
+          if (
+            !closed &&
+            sessions.get(session.id)?.generation === session.generation &&
+            session.expires > Date.now()
+          ) {
             if (ready) res.write(frame);
             else queued.push(frame);
           }
@@ -1270,6 +1405,7 @@ export function createGateway({
           if (closed) return;
           closed = true;
           clearInterval(ping);
+          clearInterval(checkWorkspace);
           unsubscribe?.();
           res.end();
           session.connections.delete(close);
@@ -1298,11 +1434,16 @@ export function createGateway({
         for (const frame of queued) res.write(frame);
         groupEvents.set(scope, listeners);
         listeners.add(send);
+        if (orcaChat)
+          checkWorkspace = setInterval(() => {
+            void authorizeWorkspace(session, workspace).catch(close);
+          }, 20000);
         session.connections.add(close);
         req.on("close", close);
         return;
       }
       if (
+        endpoint === "/app/results" ||
         endpoint.startsWith("/app/groups") ||
         endpoint === "/app/project-views"
       ) {
@@ -1319,34 +1460,33 @@ export function createGateway({
         )
           return json(res, 400, { error: "请求内容格式无效" });
         const available = () =>
-          [...sessions.entries()]
+          [...sessions.values()]
             .reverse()
-            .find(
-              ([id, value]) =>
+            .filter(
+              (value) =>
                 value.connectionId === session.connectionId &&
                 value.user.id === session.user.id &&
-                value.expires > Date.now() &&
-                value.workspaces.has(workspace),
+                value.expires > Date.now(),
             );
         const checked = async () => {
-          if (sessions.has(session.id) && session.expires > Date.now())
-            return session;
-          let alternate;
-          while ((alternate = available())) {
-            const candidate = { ...alternate[1], id: alternate[0] };
+          const current = sessions.get(session.id);
+          if (current?.expires > Date.now()) return current;
+          let denied;
+          // A fresh login or restored session may never have opened this workspace.
+          // Validate candidates upstream before using them for background work.
+          for (const candidate of available()) {
             try {
               await authorizeWorkspace(candidate, workspace);
               return candidate;
             } catch (error) {
-              if (error.status === 401) {
+              if (error.status === 401)
                 error = await authenticationFailure(candidate, error);
-                if (error.status !== 401) throw error;
-              } else if (error.status === 403)
-                sessions.get(candidate.id)?.workspaces.delete(workspace);
-              else throw error;
+              if (error.status === 403) denied = error;
+              else if (error.status !== 401) throw error;
             }
           }
-          throw Object.assign(Error("登录已失效，请重新登录后继续同步群消息"), {
+          if (denied) throw denied;
+          throw Object.assign(Error(GROUP_SYNC_LOGIN_REQUIRED), {
             status: 401,
           });
         };
@@ -1361,7 +1501,7 @@ export function createGateway({
               if (error.status !== 401) throw error;
               error = await authenticationFailure(selected, error);
               if (error.status !== 401) throw error;
-              if (!available()) throw error;
+              if (!available().length) throw error;
               if (init?.method && !["GET", "HEAD"].includes(init.method)) {
                 error.recoverableAuth = true;
                 throw error;
@@ -1372,6 +1512,36 @@ export function createGateway({
         };
         const call = (p, init) => scopedRead(p, init);
         const page = (p) => scopedRead(p, undefined, true);
+        const resultScope = scopeKey(session.user.id, workspace);
+        if (endpoint === "/app/results") {
+          if (!["GET", "POST"].includes(method))
+            return json(res, 405, { error: "不支持此操作" });
+          const valid = () =>
+            sessions.get(session.id)?.generation === session.generation &&
+            session.expires > Date.now();
+          const goal = async (room) => {
+            const grant = orcaChat?.access(session.user.id, workspace);
+            if (!grant || !valid()) throw Error("无权访问目标");
+            return orcaChat.handle(
+              grant,
+              room.slice(4) + "/goal",
+              "GET",
+              {},
+              null,
+              () => {
+                if (!valid()) throw Error("登录失效");
+              },
+            );
+          };
+          return json(res, 200, {
+            continuous: readers?.has(resultScope),
+            ...(await results.handle(
+              resultScope,
+              { workspace, user: session.user.id, read: call, valid, goal },
+              method === "POST" ? requestJSON : null,
+            )),
+          });
+        }
         conversations.remember(session.user.id, workspace, call, page);
         if (Object.hasOwn(requestJSON, "automations")) {
           const id = endpoint.match(/^\/app\/groups\/([a-f0-9-]+)$/)?.[1];
@@ -1397,7 +1567,7 @@ export function createGateway({
               "群聊已升级为 Issue 记录，请刷新页面后发送，避免绕过群历史保存。",
           });
         const roomRoute = endpoint.match(
-          /^\/app\/groups\/([a-f0-9-]+)\/(conversation|enable|messages|prepare|memory|sync|read|automations(?:\/sync)?|messages\/[^/]+\/handoffs|turns\/[^/]+\/(?:retry|cancel|stop-chain|edit|edit-draft))$/,
+          /^\/app\/groups\/([a-f0-9-]+)\/(conversation|enable|messages|prepare|memory|sync|read|orca-goal|automations(?:\/sync)?|messages\/[^/]+\/handoffs|turns\/[^/]+\/(?:retry|cancel|stop-chain|edit|edit-draft))$/,
         );
         if (roomRoute) {
           const group = (
@@ -1424,14 +1594,24 @@ export function createGateway({
             notifyGroups(session.user.id, workspace, group.id);
           return json(res, result.status, result.data);
         }
-        const result = await groups.handle({
+        const configRequest = {
           endpoint,
           method,
           data: requestJSON,
           user: session.user.id,
           workspace,
           upstream: call,
-        });
+        };
+        const configGroup = method === "PATCH" && endpoint.match(/^\/app\/groups\/([a-f0-9-]+)$/)?.[1];
+        const currentGroup = configGroup && orcaChat && (await groups.handle({ ...configRequest, method: "GET", data: {} })).data;
+        const serialize = currentGroup && (currentGroup.members?.some((member) => member.source === "orca") ||
+          (Array.isArray(requestJSON.members) && requestJSON.members.some((member) => member?.source === "orca")));
+        const result = serialize
+          ? await conversations.roomAction(
+            conversations.key(session.user.id, workspace, configGroup),
+            () => groups.handle(configRequest),
+          )
+          : await groups.handle(configRequest);
         if (endpoint === "/app/groups" && method === "POST")
           result.data = await conversations.enable({
             user: session.user.id,
@@ -1476,6 +1656,7 @@ export function createGateway({
       error = await authenticationFailure(session, error);
       const status = error.status || (error instanceof SyntaxError ? 400 : 502);
       json(res, status, {
+        ...(error instanceof OrcaError && { code: error.code, outcome: error.outcome }),
         error:
           status === 502
             ? endpoint.startsWith("/app/runtime-files/")
@@ -1510,9 +1691,15 @@ export function createGateway({
       if (listeners.size || closing) return;
       closing = true;
       vnc.close();
-      orcaChat?.close();
-      sessions.close();
-      conversations.close().then(finish, fail);
+      results.close();
+      Promise.resolve(monitor?.close())
+        .then(() => {
+          readers?.close();
+          orcaChat?.close();
+          sessions.close();
+          return conversations.close();
+        })
+        .then(finish, fail);
     });
     return server;
   };

@@ -455,8 +455,19 @@
   .is-picking-members .group-editor-heading {
     display: none;
   }
+  /* The optional Orca visibility notice must not consume the picker's width. */
+  .is-picking-members .group-settings-body > p {
+    flex: none;
+    padding: 8px 14px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    max-height: 22%;
+    overflow: auto;
+  }
   .is-picking-members .group-settings-body {
     display: flex;
+    flex-direction: column;
     padding: 0;
     overflow: hidden;
   }

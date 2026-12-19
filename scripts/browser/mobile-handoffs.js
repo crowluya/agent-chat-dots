@@ -46,7 +46,7 @@ async (page) => {
       "blocked reason visible",
     );
     await resume.click();
-    await status.getByText("转交 hermes-researcher · 正在回复").waitFor();
+    await status.getByText("转交 hermes-demo · 正在回复").waitFor();
     let calls = (await state()).calls;
     check(
       calls.length === 1 &&
@@ -59,10 +59,10 @@ async (page) => {
         path: `output/mobile-sid767/handoff-running-${width}.png`,
       });
     await page.reload();
-    await status.getByText("转交 hermes-researcher · 正在回复").waitFor();
+    await status.getByText("转交 hermes-demo · 正在回复").waitFor();
     check((await state()).calls.length === 1, "refresh must not repeat resume");
     await status.getByRole("button", { name: "停止", exact: true }).click();
-    await status.getByText("转交 hermes-researcher · 已停止").waitFor();
+    await status.getByText("转交 hermes-demo · 已停止").waitFor();
     calls = (await state()).calls;
     check(
       calls.length === 2 &&
@@ -83,7 +83,7 @@ async (page) => {
         path: "output/mobile-sid767/handoff-failed-375.png",
       });
     await retry.click();
-    await status.getByText("转交 hermes-researcher · 正在回复").waitFor();
+    await status.getByText("转交 hermes-demo · 正在回复").waitFor();
     calls = (await state()).calls;
     check(
       calls.length === 1 &&
@@ -123,7 +123,7 @@ async (page) => {
     path: "output/mobile-sid767/handoff-denied-375.png",
   });
   await setup("completed");
-  await status.getByText("转交 hermes-researcher · 已回复").waitFor();
+  await status.getByText("转交 hermes-demo · 已回复").waitFor();
   check(
     (await status.getByRole("button").count()) === 0,
     "completed handoff has no resume/stop/retry",

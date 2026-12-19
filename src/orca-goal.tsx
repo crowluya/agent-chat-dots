@@ -15,19 +15,23 @@ export function OrcaGoalBanner({
   busy,
   onChange,
   onEdit,
+  title = t("会话目标"),
+  onStop,
 }: {
   goal: OrcaGoal;
   busy: boolean;
   onChange: (change: OrcaGoalChange) => void;
   onEdit: () => void;
+  title?: string;
+  onStop?: () => void;
 }) {
   const pause = goal.status === "active";
   const resume = ["paused", "blocked", "usageLimited"].includes(goal.status);
   return (
-    <section className="orca-goal-banner" aria-label={t("会话目标")}>
+    <section className="orca-goal-banner" aria-label={title}>
       <details>
         <summary>
-          <strong>{t("会话目标")}</strong>
+          <strong>{title}</strong>
           <span role="status">{t(statuses[goal.status])}</span>
           <span className="orca-goal-preview" title={goal.objective}>
             {goal.objective}
@@ -36,6 +40,16 @@ export function OrcaGoalBanner({
         <p>{goal.objective}</p>
       </details>
       <div className="orca-goal-actions">
+        {onStop && (
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy}
+            onClick={onStop}
+          >
+            {t("停止")}
+          </button>
+        )}
         {(pause || resume) && (
           <button
             type="button"

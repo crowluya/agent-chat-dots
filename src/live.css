@@ -486,7 +486,29 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 18px;
+  padding-block: 8px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.new-chat-types .button {
+  flex: none;
+  min-height: 44px;
+}
+.new-chat-types small {
+  line-height: 1.5;
+}
+.new-direct-heading {
+  margin-top: 18px;
+  font-size: 15px;
+}
+@media (max-width: 480px) {
+  .new-chat-types {
+    flex-direction: column;
+    gap: 6px;
+    align-items: start;
+  }
+  .new-chat-types .button {
+    width: 100%;
+  }
 }
 .agent-picker {
   max-height: 35vh;
@@ -508,7 +530,8 @@
   accent-color: var(--accent);
   flex-shrink: 0;
 }
-.picker-row > span:not(.avatar) {
+.picker-row .picker-agent-copy {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
@@ -541,6 +564,31 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 0;
+}
+.mobile-session-tools {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mobile-session-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .mobile-session-tools strong {
+    overflow-wrap: anywhere;
+    margin-bottom: 6px;
+    max-height: 20dvh;
+    overflow: auto;
+  }
+  .action-list .button {
+    min-height: 44px;
+  }
+  .live-app .chat-main .chat-header .header-actions >
+    :is(.files-open-button, .vnc-open-button) {
+    display: none;
+  }
 }
 .action-list .button {
   justify-content: flex-start;
@@ -1051,7 +1099,8 @@
   gap: 12px;
   margin: 22px 0 12px;
 }
-.issue-property-grid label {
+.modal .issue-property-grid label {
+  margin: 0;
   display: flex;
   gap: 6px;
   flex-direction: column;
@@ -1060,17 +1109,30 @@
 .issue-property-grid select {
   font-size: 12px;
 }
-.checkbox-label {
+.modal .checkbox-label {
   display: flex;
+  flex-direction: row;
+  min-height: 44px;
+  margin: 8px 0 0;
+  cursor: pointer;
   align-items: center;
   gap: 8px;
   font-size: 12px;
   color: var(--text);
 }
-.checkbox-label input {
+.modal .checkbox-label input {
+  flex: none;
   accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
+}
+.modal .issue-write-notice {
+  margin-top: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.modal .checkbox-label:has(input:not(:checked)) + .issue-write-notice {
+  color: var(--danger-text);
 }
 .issue-description {
   margin: 25px 0;
@@ -3040,10 +3102,20 @@
   }
   .live-app .conversation {
     width: 100%;
+    margin-inline: 0;
     min-height: 74px;
     padding: 10px 14px;
     gap: 12px;
     border-radius: 0;
+  }
+  .live-app .conversation .row-meta {
+    position: static;
+    height: auto;
+    gap: 3px;
+  }
+  .live-app .conversation .row-meta > small {
+    display: block;
+    font-size: 11px;
   }
   .live-app .conversation .avatar {
     width: 44px;
@@ -3139,7 +3211,7 @@
     width: 36px;
     display: inline-flex !important;
   }
-  .live-app .composer-tools .icon-button[title="查看项目上下文"] {
+  .live-app .composer-tools .icon-button.project-context-button {
     display: none !important;
   }
   .live-app .composer > .button {
@@ -3182,17 +3254,6 @@
     min-height: 68px;
   }
   .live-app .agent-list-row .online {
-    font-size: 11px;
-  }
-  .agent-letter-index {
-    display: flex;
-    overflow-x: auto;
-    gap: 2px;
-    padding: 0 8px;
-  }
-  .agent-letter-index button {
-    min-width: 36px;
-    min-height: 44px;
     font-size: 11px;
   }
   .mobile-home {
@@ -3252,16 +3313,6 @@
   .live-app .image-attachment {
     max-width: min(220px, 100%);
   }
-}
-.agent-letter-index {
-  display: flex;
-  gap: 2px;
-  padding: 0 10px;
-  overflow-x: auto;
-}
-.agent-letter-index button {
-  min-width: 36px;
-  min-height: 44px;
 }
 .agent-list-row {
   display: flex;
@@ -3325,7 +3376,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
+    width: 44px;
     min-height: 44px;
     flex-shrink: 0;
   }
@@ -3343,9 +3394,6 @@
   .live-app .composer-tools {
     display: flex;
   }
-  .live-app .chat-header .header-actions {
-    max-width: 100px;
-  }
 }
 @media (max-width: 760px) {
   .live-app .chat-header,
@@ -3357,15 +3405,37 @@
   }
   .live-app .chat-header .header-actions {
     position: static;
-    max-width: 88px;
+    max-width: none;
     display: flex;
     flex-shrink: 0;
   }
   .live-app .chat-header .header-actions .button {
     min-height: 44px;
-    min-width: 40px;
+    min-width: 44px;
     width: auto;
     height: auto;
+  }
+  .live-app .direct-chat-room .chat-header {
+    gap: 4px;
+  }
+  .live-app .direct-chat-room .chat-header h2 {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .live-app .direct-chat-room .chat-header .header-actions .button {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .direct-chat-room .chat-heading-label {
+    max-width: 100%;
+  }
+  .live-app .direct-chat-room .chat-header h2 > :is(.online, .chat-work-status) {
+    margin-left: 0;
+  }
+  .direct-chat-room .chat-header h2:has(.online, .chat-work-status) + p {
+    display: none;
   }
   .live-app .chat-header h2 {
     padding-right: 0;
@@ -3446,12 +3516,14 @@
   font-size: 11px;
   margin-top: 4px;
 }
-.group-automation-option input {
+.modal .group-automation-option input {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
 }
-.group-automation-option label {
+.modal .group-automation-option label {
+  flex-direction: row;
+  margin: 0;
   min-height: 44px;
   cursor: pointer;
 }
@@ -3865,4 +3937,49 @@ html[lang="en"] .page-heading {
   color: var(--danger-text);
   background: var(--surface);
   box-shadow: var(--shadow-1);
+}
+
+.mobile-statistics strong {
+  white-space: normal;
+}
+.mobile-statistics small {
+  max-width: 46%;
+  text-align: end;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .live-app .statistics-page > .page-heading {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .statistics-page > .page-heading > h1 {
+    grid-column: 1 / -1;
+  }
+  .statistics-page > .page-heading > .grow {
+    display: none;
+  }
+  .statistics-page > .page-heading .inline-select {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .statistics-page > .page-heading .inline-select select,
+  .statistics-page > .page-heading .button {
+    min-height: 44px;
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .statistics-page > .page-heading .inline-select select {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .statistics-page > .page-heading .button:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
 }

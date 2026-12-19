@@ -1,9 +1,16 @@
 import type { Agent, ChatMessage, ChatSession, Group, Project } from "./api.ts";
 import { decodeGroupMessage } from "./chat-model.ts";
+import {
+  groupMemberKeys,
+  groupMentionKey,
+  isOrcaMemberKey,
+} from "./group-members.ts";
 
 export const WORKSPACE_PROJECT = "__workspace__";
 export function groupRecipient(group: Group, selected: string) {
-  return group.agent_ids.includes(selected) ? selected : group.captain_id;
+  return groupMemberKeys(group).includes(selected)
+    ? selected
+    : group.captain_id;
 }
 export function groupProject(group: Group, selected: string) {
   if (selected === WORKSPACE_PROJECT) return "";
@@ -17,19 +24,24 @@ export function mentionedRecipient(
   agents: Agent[],
   selected = "",
 ) {
+  const keys = groupMemberKeys(group);
   const linked = [
-    ...text.matchAll(/\[@[^\]\n]+\]\(mention:\/\/agent\/([a-f0-9-]{36})\)/gi),
+    ...text.matchAll(
+      /\[@[^\]\n]+\]\(mention:\/\/(agent|orca-bot)\/([a-f0-9-]{36})\)/gi,
+    ),
   ]
-    .map((m) => m[1])
+    .map((m) => groupMentionKey(m[1], m[2]))
     .filter(
-      (id) => group.agent_ids.includes(id) && agents.some((a) => a.id === id),
+      (id) =>
+        keys.includes(id) &&
+        (isOrcaMemberKey(id) || agents.some((a) => a.id === id)),
     );
   const unique = [...new Set(linked)];
   if (unique.length > 1)
     throw new Error("每条消息指定一位回应成员，请移除多余的 @ 成员。");
   if (unique.length) return unique[0];
   const matches = agents.filter((agent) => {
-    if (!group.agent_ids.includes(agent.id)) return false;
+    if (!keys.includes(agent.id)) return false;
     const prefix = `@${agent.name}`;
     return (
       text.startsWith(prefix) &&
@@ -39,7 +51,11 @@ export function mentionedRecipient(
   if (!matches.length) return null;
   const longest = Math.max(...matches.map((a) => a.name.length));
   const recipients = matches.filter((a) => a.name.length === longest);
-  if (recipients.length > 1 && !recipients.some((a) => a.id === selected))
+  if (
+    recipients.length > 1 &&
+    (recipients.some((a) => isOrcaMemberKey(a.id)) ||
+      !recipients.some((a) => a.id === selected))
+  )
     throw new Error("群内存在同名成员，请通过 @ 按钮选择接收者。");
   return recipients.find((a) => a.id === selected)?.id || recipients[0].id;
 }

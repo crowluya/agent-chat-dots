@@ -1,5 +1,6 @@
 import { botIdentity } from "./bot-profile.mjs";
 import { OrcaError } from "./transport.mjs";
+import { isOrcaGroupExecutionTitle } from "./group-execution-title.mjs";
 import { filesForText, historyImageFiles } from "./attachments.mjs";
 import {
   listenJournal,
@@ -218,7 +219,10 @@ export class OrcaGroups {
       runtimeId,
     );
     return data.groups.filter(
-      (group) => allowed.has(group.id) && rosterAllowed(group, grant),
+      (group) =>
+        allowed.has(group.id) &&
+        !isOrcaGroupExecutionTitle(group.name) &&
+        rosterAllowed(group, grant),
     );
   }
 
@@ -286,7 +290,11 @@ export class OrcaGroups {
       { groupId, ...(before && { beforeSequence: Number(before) }) },
       runtimeId,
     );
-    if (room.group?.id !== groupId || !rosterAllowed(room.group, grant))
+    if (
+      room.group?.id !== groupId ||
+      isOrcaGroupExecutionTitle(room.group.name) ||
+      !rosterAllowed(room.group, grant)
+    )
       throw denied();
     return room;
   }

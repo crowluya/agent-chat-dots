@@ -26,7 +26,7 @@ const navigationRows = () =>
     seq: i + 1,
     chat_session_id: "33333333-3333-4333-8333-333333333333",
     role: i % 2 ? "assistant" : "user",
-    speaker: i % 2 ? "Mika" : "我",
+    speaker: i % 2 ? "Mira" : "我",
     ...(performanceMode && i % 2
       ? {
           task_id:
@@ -105,7 +105,7 @@ const automationList = () =>
     description: "隔离自动化，不执行真实任务",
     status: "active",
     execution_mode: i ? "run_only" : "create_issue",
-    assignee_id: "ee8f7474-7406-4178-b8bc-5085f62f9ec2",
+    assignee_id: "dec00000-0000-4000-8000-000000000000",
     assignee_type: "agent",
     workspace_id: "11111111-1111-4111-8111-111111111111",
     next_run_at: "2026-10-21T01:00:00Z",
@@ -135,14 +135,13 @@ export const W = "11111111-1111-4111-8111-111111111111",
 const autopilotAccountFixture = process.argv.includes("--autopilot-account")
   ? createAutopilotAccountFixture(W)
   : null;
-const A = "ee8f7474-7406-4178-b8bc-5085f62f9ec2",
-  B = "548b9217-6c79-475b-a344-c066dd153f57";
+const A = "dec00000-0000-4000-8000-000000000000",
+  B = "dec00000-0000-4000-8000-000000000001";
 const stamp = "2026-10-19T08:00:00Z";
-// Identity fields read with multica agent list on 2026-10-19. Other data is
-// deliberately synthetic. This is UI verification, not business acceptance.
+// Synthetic identities and content for isolated browser checks.
 const agents = [
-  { id: A, name: "Mika", avatar_url: "emoji:🦄" },
-  { id: B, name: "hermes-researcher", avatar_url: "emoji:🐯" },
+  { id: A, name: "Mira", avatar_url: "emoji:🦄" },
+  { id: B, name: "hermes-demo", avatar_url: "emoji:🐯" },
   ...(process.argv.includes("--group-settings")
     ? Array.from({ length: 33 }, (_, i) => ({
         id: `99999999-2222-4222-8222-${String(i + 1).padStart(12, "0")}`,
@@ -207,7 +206,7 @@ const compactResultText =
 let issueCardStatus = 200;
 const issueCardReads = [];
 const issueResultText =
-  "已创建 **FIXTURE-42：检查邮箱注册登录流程**，并指派给 **Mika**。" +
+  "已创建 **FIXTURE-42：检查邮箱注册登录流程**，并指派给 **Mira**。" +
   (process.argv.includes("--issue-aliases")
     ? ` [查看任务详情](mention://issue/${fixtureIssue})。`
     : "");
@@ -323,8 +322,8 @@ const handoffs = () =>
                 id: "handoff-fixture",
                 agent_id: handoffMode.startsWith("captain-") ? A : B,
                 name: handoffMode.startsWith("captain-")
-                  ? "Mika"
-                  : "hermes-researcher",
+                  ? "Mira"
+                  : "hermes-demo",
                 state:
                   handoffMode === "stopped"
                     ? "cancelled"
@@ -338,7 +337,7 @@ const handoffs = () =>
             ? [
                 {
                   agent_id: A,
-                  name: "Mika",
+                  name: "Mira",
                   reason: "已参与此转交链，未重复唤醒",
                 },
               ]
@@ -569,7 +568,7 @@ const session = {
   agent_id: A,
   creator_id: "qa-user",
   title: performanceMode
-    ? "car customer · 隔离性能验证"
+    ? "Demo · 隔离性能验证"
     : "隔离验证 · 附件与工具",
   status: "active",
   created_at: stamp,
@@ -956,7 +955,7 @@ const server = createServer(async (req, res) => {
           quoted_message: message.reply_to
             ? {
                 id: message.reply_to,
-                speaker: "Mika",
+                speaker: "Mira",
                 content: "我已核对布局。",
               }
             : null,
@@ -1507,7 +1506,7 @@ const server = createServer(async (req, res) => {
               quoted_message: message.reply_to
                 ? {
                     id: message.reply_to,
-                    speaker: "Mika",
+                    speaker: "Mira",
                     content: "我已核对布局。",
                   }
                 : null,
@@ -1542,13 +1541,13 @@ const server = createServer(async (req, res) => {
           seq: 1,
           role: "assistant",
           agent_id: A,
-          speaker: "Mika",
+          speaker: "Mira",
           content:
             issueCards === "plain"
               ? issueResultText
               : handoffMode === "none"
                 ? "我已核对布局。"
-                : `我已核对布局。[@hermes-researcher](mention://agent/${B}) 请接续检查。`,
+                : `我已核对布局。[@hermes-demo](mention://agent/${B}) 请接续检查。`,
           created_at: stamp,
           comment_id: "c1",
           handoffs: handoffs(),
@@ -1561,7 +1560,7 @@ const server = createServer(async (req, res) => {
           content: longMessages
             ? "用户长消息：" +
               "聊天气泡应按正文展开并允许较长的文本行。".repeat(60)
-            : "@hermes-researcher 请接续检查附件。",
+            : "@hermes-demo 请接续检查附件。",
           created_at: stamp,
           comment_id: "c2",
         },
@@ -1573,7 +1572,7 @@ const server = createServer(async (req, res) => {
                 seq: 3,
                 role: "assistant",
                 agent_id: B,
-                speaker: "hermes-researcher",
+                speaker: "hermes-demo",
                 content: liveFeedback
                   ? "处理完成，已交付。"
                   : issueCards === "compact"

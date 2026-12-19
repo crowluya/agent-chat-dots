@@ -79,7 +79,7 @@ export async function verifyIssueResultCards({ page, output }) {
     "blocked Issue is red and has a text status",
   );
   check(
-    first.agentWorking && first.avatar === "hermes-researcher",
+    first.agentWorking && first.avatar === "hermes-demo",
     "actual task owner appears at the far right instead of the different assignee",
   );
   check(
@@ -99,7 +99,7 @@ export async function verifyIssueResultCards({ page, output }) {
       );
       return (
         getComputedStyle(t).display === "block" &&
-        t.textContent === "hermes-researcher"
+        t.textContent === "hermes-demo"
       );
     }),
     "hovering the small Agent avatar shows its name",
@@ -203,7 +203,7 @@ export async function verifyIssueResultCards({ page, output }) {
     { timeout: 12000 },
   );
   check(
-    !(await row(0)).agentWorking && (await row(0)).avatar === "Mika",
+    !(await row(0)).agentWorking && (await row(0)).avatar === "Mira",
     "task permission loss removes cached worker and animation, retaining only authorized assignee",
   );
   await control("taskStatus=200&running=1&state=done");

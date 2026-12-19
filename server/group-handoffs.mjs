@@ -27,7 +27,7 @@ export function handoffMentions(content) {
 
 const markdown = unified().use(remarkParse).use(remarkGfm);
 const agentLink =
-  /^mention:\/\/agent\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
+  /^mention:\/\/(agent|orca-bot)\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
 const quoted =
   /<quoted_room_history>[\s\S]*?(?:<\/quoted_room_history>|$)|"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』/gu;
 const ignored = new Set([
@@ -62,8 +62,12 @@ export function replyHandoffMentions(content, members) {
       node.position.end.offset,
     );
     if (node.type === "link") {
-      const id = agentLink.exec(node.url)?.[1];
-      if (id && raw.startsWith("[@")) targets.add(id.toLowerCase());
+      const link = agentLink.exec(node.url);
+      if (link && raw.startsWith("[@"))
+        targets.add(
+          (link[1].toLowerCase() === "orca-bot" ? "orca:bot:" : "") +
+            link[2].toLowerCase(),
+        );
       continue;
     }
     if (node.type === "text") {

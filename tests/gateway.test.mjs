@@ -43,6 +43,43 @@ test("readiness reports a missing production build independently of liveness", a
   assert.equal((await fetch(base + "/readyz", { method: "HEAD" })).status, 503);
 });
 
+test("chat lists hide native group execution sessions created by another gateway", async (t) => {
+  const groupTitle = `群执行 · ${W} · ${A}`;
+  const direct = { id: "direct", title: "销售群执行 · 讨论", status: "active" };
+  const similar = { id: "similar", title: `群执行 · ${W}`, status: "archived" };
+  const upstream = createServer((req, res) => {
+    if (req.url === "/api/me") return output(res, 200, { id: "user" });
+    if (req.url === "/api/chat/sessions?status=all")
+      return output(res, 200, [
+        direct,
+        { id: "foreign-active", title: groupTitle, status: "active" },
+        similar,
+        { id: "foreign-archived", title: groupTitle, status: "archived" },
+      ]);
+    return output(res, 404, { error: "not found" });
+  });
+  const gateway = createGateway({ upstream: await listen(upstream) });
+  const base = await listen(gateway);
+  t.after(async () => {
+    await stop(gateway);
+    await stop(upstream);
+  });
+  const login = await fetch(base + "/app/login/pat", {
+    method: "POST",
+    headers: { "X-Agent-Chat": "1", "Content-Type": "application/json" },
+    body: JSON.stringify({ token: "mul_test" }),
+  });
+  assert.equal(login.status, 200);
+  const response = await fetch(base + "/api/chat/sessions?status=all", {
+    headers: {
+      Cookie: login.headers.get("set-cookie").split(";")[0],
+      "X-Workspace-ID": W,
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [direct, similar]);
+});
+
 test("gateway isolates login sessions, strips credentials, checks origin and forbids runtime/env administration", async (t) => {
   const calls = [];
   const upstream = createServer(async (req, res) => {

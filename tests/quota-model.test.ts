@@ -5,6 +5,7 @@ import {
   remainingPercent,
   quotaDate,
   quotaSummary,
+  needsAttention,
   type ProviderQuota,
 } from "../src/quota-model.ts";
 
@@ -52,6 +53,7 @@ test("summary counts windows and accounts, never combines balances or averages i
     { ...base, state: "stale" },
     { ...base, state: "unconfigured" },
   ] as ProviderQuota[];
+  assert.deepEqual(values.filter(needsAttention), [values[0], values[2]]);
   assert.deepEqual(quotaSummary(values, now), {
     ready: 2,
     soon: 2,

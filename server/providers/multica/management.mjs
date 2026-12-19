@@ -299,7 +299,7 @@ export class MulticaManagement {
     };
   }
   async options(ctx) {
-    const [statuses, members, agents, squads] = await Promise.all([
+    const [statusCatalog, members, agents, squads] = await Promise.all([
       this.read(ctx, "/api/issue-statuses"),
       this.read(
         ctx,
@@ -308,10 +308,13 @@ export class MulticaManagement {
       this.read(ctx, "/api/agents"),
       this.read(ctx, "/api/squads"),
     ]);
+    const statuses = Array.isArray(statusCatalog)
+      ? statusCatalog
+      : statusCatalog?.statuses;
     if (
       ![statuses, members, agents, squads].every(Array.isArray) ||
       statuses.some(
-        (s) => typeof s.key !== "string" || typeof s.name !== "string",
+        (s) => typeof s?.key !== "string" || typeof s.name !== "string",
       )
     )
       this.invalid();

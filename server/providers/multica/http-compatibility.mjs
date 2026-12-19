@@ -1,5 +1,6 @@
 import { Readable, Transform } from "node:stream";
 import { invalidNativeJSON } from "./response-error.mjs";
+import { isGroupExecutionSession } from "./group-port.mjs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 const MAX_UPLOAD = 32 * 1024 * 1024;
 function allowedApi(p, method) {
@@ -52,6 +53,7 @@ export function createMulticaCompatibility({
   authenticationFailure,
   generationMetrics,
   hiddenSessions,
+  onChatSent,
   body,
   json,
   sendBuffer,
@@ -166,6 +168,19 @@ export function createMulticaCompatibility({
         let content = Buffer.from(await response.arrayBuffer());
         try {
           const data = JSON.parse(content.toString("utf8"));
+          const sent = endpoint.match(
+            /^\/api\/chat\/sessions\/([a-f\d-]{36})\/messages$/i,
+          );
+          if (sent && method === "POST" && response.ok && data?.task_id) {
+            // A bookkeeping failure cannot change an accepted send into a retry.
+            try {
+              onChatSent?.(session.user.id, workspace, sent[1], data.task_id);
+            } catch {
+              console.warn(
+                "Result tracking could not record the accepted chat task",
+              );
+            }
+          }
           const metricTask = endpoint.match(
             /^\/api\/tasks\/([\da-f-]{36})\/messages$/i,
           )?.[1];
@@ -191,7 +206,11 @@ export function createMulticaCompatibility({
           ) {
             const hidden = hiddenSessions();
             content = Buffer.from(
-              JSON.stringify(data.filter((s) => !hidden.has(s.id))),
+              JSON.stringify(
+                data.filter(
+                  (s) => !hidden.has(s.id) && !isGroupExecutionSession(s),
+                ),
+              ),
             );
           }
         } catch {

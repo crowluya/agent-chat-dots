@@ -1,3 +1,5 @@
+import { useImperativeHandle, type Ref } from "react";
+import { ComposerMore, ForwardDraft, BubbleClock, MessageOptions, MessageTime } from "./chat-controls";
 import { useChatComposer } from "./use-chat-composer.ts";
 import type { SendAttempt } from "./chat-composer-store.ts";
 import { nativeEvents } from "./native-events";
@@ -25,6 +27,14 @@ import { GroupRichEditor, type RichEditorHandle } from "./group-rich-editor";
 import { AttachmentCard, FilePreview } from "./attachment-preview";
 import { reconcileGroupHistory } from "./group-history";
 import { AgentAvatar } from "./agent-avatar";
+import { BotQuoteCard } from "./orca-quote";
+import { GroupBotAvatar } from "./orca-identity";
+import {
+  groupMemberKeys,
+  isOrcaMemberKey,
+  orcaGroupAgents,
+} from "./group-members";
+import type { OrcaBot } from "./orca-chat-model";
 import { chatWorking } from "./chat-working";
 import { WorkStatus } from "./work-status";
 import {
@@ -47,6 +57,14 @@ import {
   type TaskLog,
 } from "./api";
 import { newRequestID } from "./request-id";
+import { OrcaGoalBanner } from "./orca-goal";
+import {
+  MAX_ORCA_GOAL_LENGTH,
+  orcaGoalCommand,
+  type OrcaGoal,
+  type OrcaGoalChange,
+  type OrcaGoalState,
+} from "./orca-chat-model";
 import type { AppContext } from "./live";
 import { Avatar, Button, Icon, IconButton, Modal } from "./ui";
 import { RelatedIssues, NativeChatReply } from "./chat-cards";
@@ -78,6 +96,7 @@ function readDraftFiles(key: string): Attachment[] {
   }
 }
 type QuotedMessage = {
+  orca_bot_id?: string;
   id: string;
   speaker?: string;
   content?: string;
@@ -103,6 +122,8 @@ type Entry = {
   content: string;
   speaker: string;
   agent_id?: string;
+  member_source?: "orca";
+  orca_bot_id?: string;
   created_at: string;
   comment_id?: string;
   source_session_id?: string;
@@ -112,6 +133,7 @@ type Entry = {
   attachments?: Attachment[];
   failure_reason?: string;
   message_kind?: string;
+  external?: boolean;
   handoffs?: {
     can_resume: boolean;
     can_stop: boolean;
@@ -142,6 +164,10 @@ type Turn = {
   user_entry: string;
   state: string;
   agent_id: string;
+  agent_name?: string;
+  member_source?: "orca";
+  orca_bot_id?: string;
+  live_preview?: string;
   task_id?: string;
   session_id?: string;
   error?: string;
@@ -157,6 +183,7 @@ type Turn = {
     recent: number;
     related: number;
     fresh_session: boolean;
+    prompt_bytes?: number;
   };
 };
 type Page = {
@@ -170,6 +197,7 @@ type Page = {
   error?: string;
   messages: Entry[];
   turns: Turn[];
+  orca_goals?: GroupGoal[];
   has_more?: boolean;
   next_before?: number | null;
   next_after?: number | null;
@@ -180,6 +208,21 @@ type Page = {
     through: number;
     items: { seq: number; speaker: string; excerpt: string }[];
   };
+};
+type GroupGoal = OrcaGoal & {
+  agent_id: string;
+  bot_name: string;
+  request_id: string;
+  running: boolean;
+  cleared?: boolean;
+  live_turn_id?: string;
+  live_preview?: string;
+};
+type GroupGoalChange = OrcaGoalChange | { kind: "stop" };
+type GroupGoalRequest = {
+  requestId: string;
+  agent_id: string;
+  change: GroupGoalChange;
 };
 export type GroupHistorySnapshot = {
   page: Page;
@@ -193,6 +236,10 @@ export function IssueGroupRoom({
   taskLogs = {},
   ctx,
   group,
+  orcaBots = [],
+  onBotProfile,
+  onQuoteSettings,
+  selectMember,
   onSettings,
   onResources,
   onAutomations,
@@ -206,12 +253,15 @@ export function IssueGroupRoom({
   onIssue,
   onRefresh,
   renderText,
-  renderAttachment,
 }: {
   historyCache?: HistoryCache<GroupHistorySnapshot>;
   taskLogs?: Record<string, TaskLog[]>;
   ctx: AppContext;
   group: Group;
+  orcaBots?: OrcaBot[];
+  onBotProfile: (id: string) => void;
+  onQuoteSettings: (id: string, quick: boolean) => void;
+  selectMember?: Ref<(id: string) => boolean>;
   onSettings: () => void;
   onResources?: () => void;
   onAutomations?: () => void;
@@ -225,8 +275,13 @@ export function IssueGroupRoom({
   onIssue: (id: string) => void;
   onRefresh: () => unknown;
   renderText: (text: string) => ReactNode;
-  renderAttachment: (file: Attachment) => ReactNode;
 }) {
+  const memberKeys = groupMemberKeys(group);
+  const memberBots = orcaBots.filter((bot) => memberKeys.includes(`orca:bot:${bot.id}`));
+  const groupAgents = [
+    ...ctx.agents,
+    ...orcaGroupAgents(orcaBots, group.members),
+  ];
   const pageVisible = usePageVisible();
   const cache = useChatSessionCache();
   const attachmentUploads = useAttachmentUploads(
@@ -333,9 +388,9 @@ export function IssueGroupRoom({
       let recipient = queueDraft?.agent_id || "";
       if (!recipient)
         try {
-          recipient = files.length
+          recipient = files.length || quote?.orca_bot_id
             ? sessionStorage.getItem(key + ":recipient") || ""
-            : mentionedRecipient(text, group, ctx.agents) || "";
+            : mentionedRecipient(text, group, groupAgents) || "";
         } catch {}
       return {
         restores,
@@ -443,11 +498,79 @@ export function IssueGroupRoom({
   const [memoryOpen, setMemoryOpen] = useState(false),
     [memoryText, setMemoryText] = useState(""),
     [memoryRevision, setMemoryRevision] = useState(0);
+  const renderAttachment = (file: Attachment) => (
+    <AttachmentCard file={file} ctx={ctx} onOpen={setPreviewFile} />
+  );
   const shownMessages = messages.filter(
     (m) => !m.automation || page?.automation_access?.[m.automation.id] === true,
   );
+  const quotedBot = quote?.orca_bot_id && !quote.unavailable && !quote.automation_id
+    ? memberBots.find((bot) => bot.id === quote.orca_bot_id)
+    : undefined;
   const receiver = groupRecipient(group, recipient),
     activeProject = groupProject(group, project);
+  const orcaRecipient = isOrcaMemberKey(receiver);
+  const [goalModeFor, setGoalModeFor] = useState("");
+  const [goalSupport, setGoalSupport] = useState("");
+  const [goalBusy, setGoalBusy] = useState(false);
+  const goalInFlight = useRef(false);
+  const goalMode = goalModeFor === receiver;
+  const goalStorage = key + ":orca-goal";
+  const [pendingGoal, setPendingGoal] = useState<GroupGoalRequest | null>(
+    () => {
+      try {
+        return JSON.parse(sessionStorage.getItem(goalStorage) || "null");
+      } catch {
+        return null;
+      }
+    },
+  );
+  const goals = page?.orca_goals ?? [];
+  useEffect(() => {
+    if (
+      !orcaRecipient ||
+      !group.orca_members_enabled ||
+      !validated ||
+      group.status === "archived"
+    )
+      return;
+    const controller = new AbortController();
+    void api<OrcaGoalState>(
+      `${base}/orca-goal?agent_id=${encodeURIComponent(receiver)}`,
+      ws,
+      { signal: controller.signal },
+    )
+      .then((value) => {
+        if (!controller.signal.aborted)
+          setGoalSupport(value.supported ? receiver : "");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoalSupport("");
+      });
+    return () => {
+      controller.abort();
+      setGoalSupport("");
+    };
+  }, [
+    base,
+    ws,
+    receiver,
+    orcaRecipient,
+    validated,
+    group.status,
+    group.orca_members_enabled,
+  ]);
+  useEffect(() => {
+    if (
+      !pendingGoal ||
+      !page?.orca_goals?.some(
+        (goal) => goal.request_id === pendingGoal.requestId,
+      )
+    )
+      return;
+    sessionStorage.removeItem(goalStorage);
+    setPendingGoal(null);
+  }, [goalStorage, page?.orca_goals, pendingGoal]);
   const live = useRef(true),
     flight = useRef<Promise<void> | null>(null),
     uploadRef = useRef<HTMLInputElement>(null),
@@ -645,7 +768,11 @@ export function IssueGroupRoom({
     if (!validated || !page) return;
     const kept = messages.slice(-HISTORY_CACHE_ROWS);
     historyCache?.set(snapshotKey, {
-      page,
+      page: {
+        ...page,
+        orca_goals: undefined,
+        turns: page.turns.map(({ live_preview, ...turn }) => turn),
+      },
       messages: kept,
       more: kept.length < messages.length ? kept[0]?.seq || more : more,
       cursor: syncCursor.current,
@@ -693,6 +820,42 @@ export function IssueGroupRoom({
       ctx.management.client.context,
       (frame) => {
         const p = frame.payload || {};
+        if (
+          frame.type === "chat:group_turn_stream" &&
+          p.group_id === group.id &&
+          typeof p.text === "string"
+        ) {
+          const text = p.text;
+          setPage((current) => {
+            if (!current) return current;
+            if (p.goal === true) {
+              return {
+                ...current,
+                orca_goals: current.orca_goals?.map((goal) =>
+                  goal.running &&
+                  !goal.cleared &&
+                  goal.agent_id === p.agent_id &&
+                  goal.request_id === p.request_id &&
+                  typeof p.turn_id === "string"
+                    ? { ...goal, live_preview: text, live_turn_id: p.turn_id }
+                    : goal,
+                ),
+              };
+            }
+            return {
+              ...current,
+              turns: current.turns.map((turn) =>
+                turn.id === p.turn_id &&
+                turn.state === "running" &&
+                turn.member_source === "orca" &&
+                !turn.cancel_requested
+                  ? { ...turn, live_preview: text }
+                  : turn,
+              ),
+            };
+          });
+          return;
+        }
         if (
           (frame.type === "chat:group_updated" && p.group_id === group.id) ||
           (/^task:/.test(frame.type) &&
@@ -863,10 +1026,53 @@ export function IssueGroupRoom({
       (!retryOriginal && !state.draft.text.trim() && !state.draft.files.length)
     )
       return;
-    const content = submitted.text.trim() || translate("请查看附件。"),
-      target =
-        mentionedRecipient(content, group, ctx.agents, submittedReceiver) ||
-        submittedReceiver;
+    const content = submitted.text.trim() || translate("请查看附件。");
+    const command =
+      !retryOriginal &&
+      (orcaGoalCommand(content) ||
+        (goalMode ? { kind: "set" as const, objective: content } : undefined));
+    if (command) {
+      if (goalSupport !== submittedReceiver || !group.orca_members_enabled) {
+        setError(translate("当前成员不支持目标模式。"));
+        return;
+      }
+      if (command.kind === "compose" || command.kind === "edit") {
+        startGoalDraft(
+          submittedReceiver,
+          command.kind === "edit"
+            ? goals.find((row) => row.agent_id === submittedReceiver)?.objective
+            : "",
+        );
+        return;
+      }
+      if (submitted.files.length) {
+        setError(translate("请先移除附件，再设定目标。"));
+        return;
+      }
+      if (await requestGoal(submittedReceiver, command)) {
+        setDraft("");
+        setGoalModeFor("");
+      }
+      return;
+    }
+    let target = submittedReceiver;
+    if (!retryOriginal) {
+      try {
+        target =
+          mentionedRecipient(content, group, groupAgents, submittedReceiver) ||
+          submittedReceiver;
+      } catch (error) {
+        setError(errorText(error));
+        return;
+      }
+      if (
+        isOrcaMemberKey(target) &&
+        (submitted.files.length || submitted.preparation)
+      ) {
+        setError(translate("Orca Bot 群消息仅支持文本"));
+        return;
+      }
+    }
     if (
       !retryOriginal &&
       submitted.files.length &&
@@ -922,6 +1128,81 @@ export function IssueGroupRoom({
       );
     }
   }
+  function startGoalDraft(agent: string, objective?: string) {
+    if (files.length) {
+      setError(translate("请先移除附件，再设定目标。"));
+      return;
+    }
+    if (controlsLocked) return;
+    if (
+      objective !== undefined &&
+      draft.trim() &&
+      !["/goal", "/goal edit"].includes(draft.trim().toLowerCase())
+    ) {
+      setError(translate("请先发送或清空草稿，再编辑目标。"));
+      return;
+    }
+    setRecipient(agent);
+    setGoalModeFor(agent);
+    if (objective !== undefined) setDraft(objective);
+    draftInput.current?.focus();
+  }
+
+  async function requestGoal(
+    agent: string,
+    change: GroupGoalChange,
+    retry?: GroupGoalRequest,
+  ) {
+    if (goalInFlight.current || !validated || waiting || busy) return false;
+    if (
+      change.kind === "set" &&
+      (!change.objective.trim() ||
+        change.objective.length > MAX_ORCA_GOAL_LENGTH)
+    ) {
+      setError(translate("目标须为 1 至 4000 个字符。"));
+      return false;
+    }
+    if (change.kind === "set" && pendingGoal && !retry) {
+      setError(translate("目标操作结果待确认，请同步状态后重试。"));
+      return false;
+    }
+    const operation = retry ?? {
+      requestId: `${Date.now()}-${newRequestID().replaceAll("-", "")}`,
+      agent_id: agent,
+      change,
+    };
+    goalInFlight.current = true;
+    setGoalBusy(true);
+    setError("");
+    if (change.kind === "set") {
+      setPendingGoal(operation);
+      sessionStorage.setItem(goalStorage, JSON.stringify(operation));
+    }
+    try {
+      await api(`${base}/orca-goal`, ws, jsonBody(operation));
+      if (change.kind === "set") {
+        sessionStorage.removeItem(goalStorage);
+        setPendingGoal(null);
+      }
+      await refresh();
+      return true;
+    } catch (error) {
+      if (
+        change.kind === "set" &&
+        error instanceof ApiError &&
+        !error.uncertain &&
+        !retry
+      ) {
+        sessionStorage.removeItem(goalStorage);
+        setPendingGoal(null);
+      }
+      setError(errorText(error));
+      return false;
+    } finally {
+      goalInFlight.current = false;
+      setGoalBusy(false);
+    }
+  }
   async function removeFile(file: DraftFile) {
     if (composers.get<GroupDraft>(sendKey).attempt)
       throw Error(translate("消息发送结果待确认，附件暂时不能修改。"));
@@ -940,6 +1221,7 @@ export function IssueGroupRoom({
     list: File[],
     uploaded: (file: Attachment, index: number) => void,
   ) {
+    if (orcaRecipient) return;
     await run("upload", async () => {
       const p = await api<{ id: string; session_id: string }>(
         base + "/prepare",
@@ -963,7 +1245,10 @@ export function IssueGroupRoom({
   ];
   turnLinks.current = turns;
   const active = turns.filter((t) => !ended.has(t.state));
-  const working = !readError && chatWorking(active.map((t) => t.state));
+  const working =
+    !readError &&
+    (chatWorking(active.map((t) => t.state)) ||
+      goals.some((goal) => goal.running));
   const topics = messages.filter(
     (m) => m.role === "user" && m.topic_id === m.id,
   );
@@ -972,6 +1257,17 @@ export function IssueGroupRoom({
     ["migrating", "restoring"].includes(page?.phase || "") ||
     !page?.issue_id;
   const controlsLocked = !!files.length || !!busy || !!composer.attempt;
+  useImperativeHandle(selectMember, () => (id: string) => {
+    if (files.length) {
+      ctx.notify(translate("附件已绑定接收者，请先移除附件再切换成员。"));
+      return false;
+    }
+    if (controlsLocked || goalBusy || goalMode || !memberKeys.includes(id)) return false;
+    setRecipient(id);
+    setPreparation("");
+    draftInput.current?.focus();
+    return true;
+  });
   return (
     <section className="chat-main issue-group-room" data-chat-room={group.id}>
       <header className={`chat-header ${working ? "is-working" : ""}`}>
@@ -989,8 +1285,8 @@ export function IssueGroupRoom({
             {working && <WorkStatus />}
           </h2>
           <p>
-            {group.agent_ids.length} {translate("位成员 · 队长：")}
-            {ctx.agents.find((a) => a.id === group.captain_id)?.name ||
+            {memberKeys.length} {translate("位成员 · 队长：")}
+            {groupAgents.find((a) => a.id === group.captain_id)?.name ||
               translate("群队长")}
           </p>
         </div>
@@ -1108,7 +1404,7 @@ export function IssueGroupRoom({
         </div>
       )}
       {page?.backend === "legacy" ? (
-        <div className="issue-room-migration">
+        <div className="issue-room-migration" style={{overflow:"auto"}}>
           <h3>{translate("启用 Issue 群记录")}</h3>
           <p>
             {translate(
@@ -1138,6 +1434,7 @@ export function IssueGroupRoom({
           <ChatHistoryFrame
             scrollRef={scroll}
             following={autoScroll}
+            messageIds={shownMessages.map(m => m.id)}
             points={shownMessages.filter((m) => m.role === "user")}
           >
             <div
@@ -1200,21 +1497,25 @@ export function IssueGroupRoom({
               {shownMessages.map((m, index) => {
                 const turn = turns.find((t) => t.id === m.turn_id);
                 const previous = shownMessages[index - 1];
-                const showTime =
-                  !previous ||
-                  Date.parse(m.created_at) - Date.parse(previous.created_at) >
-                    5 * 60 * 1000 ||
-                  new Date(m.created_at).toDateString() !==
-                    new Date(previous.created_at).toDateString();
+                const quoteMessage = () => {
+                  setQuote({
+                    id: m.id,
+                    speaker: m.speaker,
+                    orca_bot_id: m.role === "assistant" && m.member_source === "orca" ? m.orca_bot_id : undefined,
+                    content: m.content,
+                    attachments: m.attachments,
+                    automation_id: m.automation?.id,
+                  });
+                  setTopic(m.topic_id || m.id);
+                  if (!controlsLocked && !goalMode && m.role === "assistant" && m.agent_id && memberKeys.includes(m.agent_id)) {
+                    setRecipient(m.agent_id);
+                    setPreparation("");
+                  }
+                  draftInput.current?.focus();
+                };
                 return (
                   <Fragment key={m.id}>
-                    {showTime && (
-                      <div className="group-time-divider">
-                        <time dateTime={m.created_at}>
-                          {dateLabel(m.created_at, true)}
-                        </time>
-                      </div>
-                    )}
+                    <MessageTime at={m.created_at} previous={previous?.created_at} />
                     <div
                       className={`message ${m.role === "user" ? "mine" : "assistant"}`}
                       key={m.id}
@@ -1223,6 +1524,13 @@ export function IssueGroupRoom({
                     >
                       {m.role === "user" ? (
                         <Avatar name={ctx.user.name} />
+                      ) : m.member_source === "orca" ? (
+                        <GroupBotAvatar
+                          onProfile={onBotProfile}
+                          name={m.speaker}
+                          bot={memberBots.find((bot) => bot.id === m.orca_bot_id)}
+                          workspace={ws}
+                        />
                       ) : (
                         <ContextUsageAvatar
                           ctx={ctx}
@@ -1278,6 +1586,9 @@ export function IssueGroupRoom({
                                 ? translate("自动化 · {0}", [m.speaker])
                                 : m.speaker}
                             </span>
+                            {m.member_source === "orca" && (
+                              <span className="group-bot-label">Orca Bot</span>
+                            )}
                           </div>
                         )}
                         {m.role === "assistant" && m.task_id ? (
@@ -1309,7 +1620,7 @@ export function IssueGroupRoom({
                               },
                             ]}
                             renderText={(text) => (
-                              <div className="bubble">{renderText(text)}</div>
+                              <div className="bubble">{renderText(text)}<BubbleClock at={m.created_at} /></div>
                             )}
                           />
                         ) : (
@@ -1321,6 +1632,7 @@ export function IssueGroupRoom({
                                 renderText={renderText}
                                 renderAttachment={renderAttachment}
                               />
+                              <BubbleClock at={m.created_at} />
                             </div>
                             {m.role === "assistant" && (
                               <RelatedIssues
@@ -1331,34 +1643,6 @@ export function IssueGroupRoom({
                               />
                             )}
                           </>
-                        )}
-                        {group.status !== "archived" && (
-                          <button
-                            className="group-quote-action"
-                            aria-label={translate("引用{0}的消息", [m.speaker])}
-                            disabled={!validated || !!busy}
-                            onClick={() => {
-                              setQuote({
-                                id: m.id,
-                                speaker: m.speaker,
-                                content: m.content,
-                                attachments: m.attachments,
-                                automation_id: m.automation?.id,
-                              });
-                              setTopic(m.topic_id || m.id);
-                              if (
-                                !files.length &&
-                                m.role === "assistant" &&
-                                m.agent_id &&
-                                group.agent_ids.includes(m.agent_id)
-                              )
-                                setRecipient(m.agent_id);
-                              draftInput.current?.focus();
-                            }}
-                          >
-                            <Icon name="reply" size={14} />
-                            {translate("引用")}
-                          </button>
                         )}
                         {m.automation && (
                           <div className="automation-report-source">
@@ -1397,6 +1681,15 @@ export function IssueGroupRoom({
                             {m.failure_reason}
                           </p>
                         )}
+                        <MessageOptions
+                          text={m.content}
+                          groupSpeaker={m.speaker}
+                          quote={
+                            group.status !== "archived" && validated && !busy
+                              ? quoteMessage
+                              : undefined
+                          }
+                        />
                         <details className="group-message-details">
                           <summary
                             aria-label={translate("消息详情")}
@@ -1420,6 +1713,22 @@ export function IssueGroupRoom({
                                 {translate("回应成员：")}
                                 {ctx.agents.find((a) => a.id === m.agent_id)
                                   ?.name || translate("群成员")}
+                              </p>
+                            )}
+                            {turn?.context && (
+                              <p>
+                                {turn.context.fresh_session
+                                  ? translate("新建会话")
+                                  : translate("复用会话")}
+                                {turn.context.prompt_bytes !== undefined && (
+                                  <>
+                                    {" "}
+                                    ·{" "}
+                                    {translate("完整提示 {0} 字节", [
+                                      turn.context.prompt_bytes,
+                                    ])}
+                                  </>
+                                )}
                               </p>
                             )}
                             {turn?.context && (
@@ -1673,19 +1982,36 @@ export function IssueGroupRoom({
                     data-group-turn={t.id}
                     data-turn-state={t.state}
                   >
-                    <ContextUsageAvatar
-                      ctx={ctx}
-                      agentID={t.agent_id}
-                      task={t.task_id}
-                      eager
-                    />
+                    {t.member_source === "orca" ? (
+                      <GroupBotAvatar
+                        onProfile={onBotProfile}
+                        name={t.agent_name || "Orca Bot"}
+                        bot={memberBots.find((bot) => bot.id === t.orca_bot_id)}
+                        workspace={ws}
+                      />
+                    ) : (
+                      <ContextUsageAvatar
+                        ctx={ctx}
+                        agentID={t.agent_id}
+                        task={t.task_id}
+                        eager
+                      />
+                    )}
                     <div className="message-body">
                       <div className="message-meta">
                         <span>
-                          {ctx.agents.find((a) => a.id === t.agent_id)?.name}
+                          {groupAgents.find((a) => a.id === t.agent_id)?.name ||
+                            t.agent_name}
                         </span>
+                        {t.member_source === "orca" && <span className="group-bot-label">Orca Bot</span>}
                       </div>
-                      {!t.task_id ? (
+                      {t.member_source === "orca" &&
+                      t.live_preview &&
+                      t.state === "running" ? (
+                        <div className="bubble">
+                          {renderText(t.live_preview)}
+                        </div>
+                      ) : !t.task_id ? (
                         <p className="group-reply-waiting" role="status">
                           <Icon name="loader" size={14} />
                           {translate(
@@ -1730,6 +2056,35 @@ export function IssueGroupRoom({
                     </div>
                   </div>
                 ))}
+              {goals
+                .filter((goal) => goal.live_turn_id && !goal.cleared)
+                .map((goal) => (
+                  <div
+                    className="message assistant"
+                    key={goal.live_turn_id}
+                    data-goal-turn={goal.live_turn_id}
+                  >
+                    <GroupBotAvatar
+                      onProfile={onBotProfile}
+                      name={goal.bot_name}
+                      bot={memberBots.find(
+                        (bot) => `orca:bot:${bot.id}` === goal.agent_id,
+                      )}
+                      workspace={ws}
+                    />
+                    <div className="message-body">
+                      <div className="message-meta">
+                        <span>{goal.bot_name}</span>
+                        <span className="group-bot-label">Orca Bot</span>
+                      </div>
+                      {goal.live_preview && (
+                        <div className="bubble">
+                          {renderText(goal.live_preview)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
             </div>
           </ChatHistoryFrame>
           {page?.draft_restores?.map((r) => (
@@ -1757,7 +2112,21 @@ export function IssueGroupRoom({
             </div>
           ) : (
             <div className="composer-wrap">
-              {quote && (
+              {!composer.attempt && <ForwardDraft append={text => {
+                setDraft(old => old ? old + "\n" + text : text);
+                draftInput.current?.focus();
+              }} />}
+              {quote && quotedBot ? (
+                <BotQuoteCard
+                  bot={quotedBot}
+                  speaker={quote.speaker || quotedBot.name}
+                  text={quote.content || ""}
+                  files={quote.attachments?.map((file) => file.filename)}
+                  workspace={ws}
+                  onSettings={onQuoteSettings}
+                  onClear={() => setQuote(null)}
+                />
+              ) : quote && (
                 <div className="group-draft-quote">
                   <div>
                     <strong>
@@ -1778,7 +2147,7 @@ export function IssueGroupRoom({
                     )}
                   </div>
                   <IconButton
-                    icon="close"
+                    icon="x"
                     title={translate("取消引用")}
                     onClick={() => setQuote(null)}
                   />
@@ -1811,6 +2180,53 @@ export function IssueGroupRoom({
                   {composer.error}
                 </div>
               )}
+              {goals
+                .filter((goal) => !goal.cleared)
+                .map((goal) => (
+                  <OrcaGoalBanner
+                    key={goal.agent_id}
+                    goal={goal}
+                    title={`${goal.bot_name} · ${translate("会话目标")}`}
+                    busy={goalBusy || !validated || waiting}
+                    onChange={(change) =>
+                      void requestGoal(goal.agent_id, change)
+                    }
+                    onEdit={() => startGoalDraft(goal.agent_id, goal.objective)}
+                    onStop={
+                      goal.running
+                        ? () =>
+                            void requestGoal(goal.agent_id, { kind: "stop" })
+                        : undefined
+                    }
+                  />
+                ))}
+              {pendingGoal && !goalBusy && (
+                <div className="unknown-send" role="alert">
+                  <strong>
+                    {translate("目标操作结果待确认，请同步状态后重试。")}
+                  </strong>
+                  <Button onClick={() => void refresh()}>
+                    {translate("刷新核对")}
+                  </Button>
+                  <Button
+                    disabled={!validated || waiting || !!busy}
+                    onClick={async () => {
+                      if (
+                        await requestGoal(
+                          pendingGoal.agent_id,
+                          pendingGoal.change,
+                          pendingGoal,
+                        )
+                      ) {
+                        setDraft("");
+                        setGoalModeFor("");
+                      }
+                    }}
+                  >
+                    {translate("重试原目标")}
+                  </Button>
+                </div>
+              )}
               {composer.attempt?.phase === "uncertain" && (
                 <div className="unknown-send" role="alert">
                   <strong>{translate("发送结果待确认")}</strong>
@@ -1829,6 +2245,23 @@ export function IssueGroupRoom({
               <div className="composer">
                 <div className="composer-toolbar">
                   <div className="composer-tools">
+                    {(goalSupport === receiver || goalMode) && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-pressed={goalMode}
+                        disabled={goalBusy || controlsLocked}
+                        onClick={() =>
+                          goalMode
+                            ? setGoalModeFor("")
+                            : startGoalDraft(receiver)
+                        }
+                      >
+                        {translate(
+                          goalMode ? "退出目标模式" : "按目标推进工作",
+                        )}
+                      </button>
+                    )}
                     <details className="group-emoji-menu">
                       <summary
                         aria-label={translate("插入表情")}
@@ -1906,11 +2339,7 @@ export function IssueGroupRoom({
                     >
                       <Icon name="list" size={18} />
                     </button>
-                    <IconButton
-                      icon="paperclip"
-                      title={translate("添加附件")}
-                      onClick={() => uploadRef.current?.click()}
-                    />
+                    <ComposerMore input={uploadRef} disabled={orcaRecipient} />
                   </div>
                   <details className="group-send-options">
                     <summary
@@ -1919,7 +2348,7 @@ export function IssueGroupRoom({
                     >
                       <Icon name="at" size={15} />
                       <span>
-                        {ctx.agents.find((a) => a.id === receiver)?.name ||
+                        {groupAgents.find((a) => a.id === receiver)?.name ||
                           translate("群队长")}
                       </span>
                       {activeProject && (
@@ -1944,10 +2373,11 @@ export function IssueGroupRoom({
                               setPreparation("");
                             }}
                           >
-                            {group.agent_ids.map((id) => (
+                            {memberKeys.map((id) => (
                               <option key={id} value={id}>
-                                {ctx.agents.find((a) => a.id === id)?.name ||
+                                {groupAgents.find((a) => a.id === id)?.name ||
                                   translate("不可访问的成员")}
+                                {isOrcaMemberKey(id) ? " · Orca Bot" : ""}
                                 {id === group.captain_id
                                   ? translate("（队长）")
                                   : ""}
@@ -2010,8 +2440,28 @@ export function IssueGroupRoom({
                 <GroupRichEditor
                   ref={draftInput}
                   value={draft}
+                  inputHistory={
+                    validated && !composer.attempt && !attachmentUploads.running
+                      ? {
+                          scope: sendKey,
+                          read: () =>
+                            shownMessages
+                              .filter(
+                                (m) =>
+                                  m.role === "user" &&
+                                  m.comment_id &&
+                                  !m.external &&
+                                  !m.automation &&
+                                  (!m.message_kind ||
+                                    m.message_kind === "message"),
+                              )
+                              .map((m) => m.content),
+                        }
+                      : undefined
+                  }
+                  onRecall={setDraft}
                   completionContext={
-                    validated
+                    validated && !orcaRecipient
                       ? {
                           scope: sendKey,
                           kind: "group",
@@ -2024,22 +2474,23 @@ export function IssueGroupRoom({
                       : undefined
                   }
                   disabled={false}
-                  attachmentsLocked={!!composer.attempt || waiting}
+                  placeholder={goalMode ? translate("输入目标") : undefined}
+                  attachmentsLocked={
+                    !!composer.attempt || waiting || orcaRecipient
+                  }
                   onCompositionChange={(value) =>
                     composers.composition(sendKey, value)
                   }
-                  mentionsLocked={controlsLocked}
-                  agents={ctx.agents.filter((a) =>
-                    group.agent_ids.includes(a.id),
-                  )}
+                  mentionsLocked={controlsLocked || goalMode}
+                  agents={groupAgents.filter((a) => memberKeys.includes(a.id))}
                   onChange={(value) => {
                     setDraft(value);
-                    if (!files.length) {
+                    if (!files.length && !goalMode) {
                       try {
                         const id = mentionedRecipient(
                           value,
                           group,
-                          ctx.agents,
+                          groupAgents,
                           receiver,
                         );
                         if (id && id !== receiver) {
@@ -2059,7 +2510,7 @@ export function IssueGroupRoom({
                   onRemove={removeFile}
                   onFiles={upload}
                 />
-                <div className="composer-footer">
+                <div className="composer-footer" data-empty={!draft.trim() && !files.length && !sending}>
                   <span>{translate("Enter 发送 · Shift + Enter 换行")}</span>
                   <Button
                     primary
@@ -2070,6 +2521,7 @@ export function IssueGroupRoom({
                       !!composer.attempt ||
                       composer.composing ||
                       attachmentUploads.running ||
+                      goalBusy ||
                       !!busy ||
                       waiting ||
                       (!draft.trim() && !files.length)
@@ -2098,6 +2550,8 @@ export function IssueGroupRoom({
       {previewFile && (
         <FilePreview
           file={previewFile}
+          gallery={files.some(f => f.id === previewFile.id) ? files : shownMessages.flatMap(m => m.attachments || [])}
+          onNavigate={setPreviewFile}
           ctx={ctx}
           onClose={() => setPreviewFile(null)}
           renderMarkdown={renderText}

@@ -7,7 +7,7 @@ import {
 } from "./browser-session.ts";
 import { networkRequests, type RequestPriority } from "./request-scheduler.ts";
 import { translateError } from "./i18n.ts";
-import { localizedRecord } from "./i18n.ts";
+export { statusText } from "./status-text.ts";
 import { getLocale } from "./i18n.ts";
 import { t as translate } from "./i18n.ts";
 import type { GroupResources, ResourceBinding } from "./group-resources-model";
@@ -125,6 +125,12 @@ export interface ChatSession {
     failure_reason?: string;
   };
 }
+export type GroupMember = {
+  key: string;
+  source: "multica" | "orca";
+  native_id: string;
+  name?: string;
+};
 export interface Group {
   work_states?: string[];
   record_backend?: "issue" | "legacy";
@@ -142,6 +148,8 @@ export interface Group {
   revision?: number;
   share_history?: boolean;
   agent_ids: string[];
+  members?: GroupMember[];
+  orca_members_enabled?: boolean;
   project_ids: string[];
   captain_id: string;
   squad_ids?: string[];
@@ -434,31 +442,6 @@ export function dateLabel(value?: string, detail = false) {
         : { month: "numeric", day: "numeric" },
   );
 }
-export const statusText: Record<string, string> = localizedRecord({
-  idle: "空闲",
-  working: "工作中",
-  online: "在线",
-  offline: "离线",
-  blocked: "受阻",
-  error: "异常",
-  queued: "排队中",
-  dispatched: "准备中",
-  running: "执行中",
-  cancelled: "已取消",
-  completed: "已完成",
-  failed: "失败",
-  deferred: "等待结算",
-  waiting_local_directory: "等待工作目录",
-  active: "进行中",
-  planned: "计划中",
-  paused: "已暂停",
-  backlog: "待规划",
-  todo: "待办",
-  in_progress: "进行中",
-  in_review: "待审核",
-  done: "已完成",
-});
-
 export async function downloadAttachment(
   attachment: Attachment,
   workspace: string,

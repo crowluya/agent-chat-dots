@@ -10,7 +10,7 @@ import {
   mergeJournalItems,
   messageText,
 } from "./journal-stream.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -26,7 +26,7 @@ import {
 
 const SESSION_ID = /^[A-Za-z0-9_-]{8,128}$/;
 const BOT_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const REQUEST_ID = /^\d{13}-[a-f0-9]{32}$/;
+export const REQUEST_ID = /^\d{13}-[a-f0-9]{32}$/;
 const QUEUE_CAPABILITY = "agent-session.queued-messages.v2";
 const ATTACHMENTS = "agent-session.attachments.v1";
 const GROUP_ATTACHMENTS = "bots.group-attachments.v1";
@@ -40,15 +40,13 @@ const queueMethods = {
   "queue-edit": "agentSession.queuedMessageUpdate",
   "queue-move": "agentSession.queuedMessageMove",
 };
+const profileActions = ["bot-profile", "bot-picture", "bot-soul", "bot-models"];
 const routeActions = [
   "archive",
   "send",
   "stop",
   "members",
-  "bot-profile",
-  "bot-picture",
-  "bot-soul",
-  "bot-models",
+  ...profileActions,
   "options",
   "set-option",
   "goal",
@@ -57,6 +55,11 @@ const routeActions = [
   ...attachmentRoutes,
   ...Object.keys(queueMethods),
 ];
+// Settings use a stable Bot key even before it has a chat, or if Orca
+// replaces its Home after a provider change. Never expose chat actions here.
+const botSettingsPattern = new RegExp(
+  "^/(bots)/([a-f0-9]{32})/(" + profileActions.join("|") + ")$",
+);
 const routePattern = new RegExp(
   "^/(direct|bot|group)/([a-f0-9]{32})(?:/(" + routeActions.join("|") + "))?$",
 );
@@ -92,7 +95,7 @@ function canonical(value) {
   );
 }
 
-function operation(
+export function operation(
   method,
   sessionId,
   clientOperationId,
@@ -107,7 +110,7 @@ function operation(
   };
 }
 
-function operationResult(result) {
+export function operationResult(result) {
   if (result?.ok === true) return result;
   const uncertain = !result || result?.ok !== false;
   throw new OrcaError(
@@ -132,7 +135,7 @@ const goalStatuses = new Set([
   "complete",
 ]);
 
-function goalRevision(page) {
+export function goalRevision(page) {
   // Fetch the current goal from options when the journal announces a change.
   // The options cover the entire session, including goals outside this page.
   const row = page.items.findLast(
@@ -150,7 +153,7 @@ function goalRevision(page) {
   return [page.epoch, row?.sequence, row?.revision].join(":");
 }
 
-function normalizeGoalChange(change) {
+export function normalizeGoalChange(change) {
   if (change?.kind === "clear") return { kind: "clear" };
   if (change?.kind === "status" && ["active", "paused"].includes(change.status))
     return { kind: "status", status: change.status };
@@ -160,6 +163,17 @@ function normalizeGoalChange(change) {
       return { kind: "set", objective };
   }
   throw invalid();
+}
+
+export function readThreadGoal(options) {
+  if (!options) throw rpcError();
+  const report = options.threadGoal;
+  const current = report?.current;
+  const goal =
+    typeof current?.objective === "string" && goalStatuses.has(current.status)
+      ? { objective: current.objective, status: current.status }
+      : null;
+  return { supported: Boolean(report), goal };
 }
 
 function messageFiles(body, lookup, allowNative = false) {
@@ -219,6 +233,11 @@ function directMessages(page, author, lookup, observe) {
             role,
             author: role === "assistant" ? author : "",
             text,
+            ...(role === "user" &&
+              (item.body.from ||
+                item.body.connectorConversation ||
+                item.body.triggeredBy) &&
+              { recallable: false }),
             ...(createdAt && { createdAt }),
             ...(role === "user" &&
               queuedIds.has(item.itemId) && {
@@ -330,20 +349,26 @@ function listChoices(choices) {
   return [...known.values()];
 }
 
+const grantSets = (grants) =>
+  grants.map((grant) => ({
+    ...grant,
+    projectIds: new Set(grant.projectIds || []),
+    botIds: new Set(grant.botIds || []),
+    groupIds: new Set(grant.groupIds || []),
+    manageBotIds: new Set(grant.manageBotIds || []),
+  }));
+
 export class OrcaChat {
   constructor({
     grants = [],
+    readGrants,
     statePath = ":memory:",
     rpc = orcaTransport(),
     paired,
   } = {}) {
-    this.grants = grants.map((grant) => ({
-      ...grant,
-      projectIds: new Set(grant.projectIds || []),
-      botIds: new Set(grant.botIds || []),
-      groupIds: new Set(grant.groupIds || []),
-      manageBotIds: new Set(grant.manageBotIds || []),
-    }));
+    this.grants = grantSets(grants);
+    this.readGrants = readGrants;
+    this.grantSource = grants;
     this.rpc = rpc;
     this.paired = paired;
     this.groups = paired
@@ -361,7 +386,10 @@ export class OrcaChat {
       (grant, target, runtimeId) => this.unreadSample(grant, target, runtimeId),
       (runtimeId, signal, changed) =>
         this.paired?.subscribe(
-          "runtime.clientEvents.subscribe", {}, runtimeId, signal,
+          "runtime.clientEvents.subscribe",
+          {},
+          runtimeId,
+          signal,
           (frame) => {
             if (["agentListChanged", "botsChanged", "worktreeRowsChanged"].includes(frame.type))
               changed();
@@ -372,6 +400,11 @@ export class OrcaChat {
   }
 
   access(userId, workspaceId) {
+    const current = this.readGrants?.();
+    if (current && current !== this.grantSource) {
+      this.grantSource = current;
+      this.grants = grantSets(current);
+    }
     const grant = this.grants.find(
       (grant) => grant.userId === userId && grant.workspaceId === workspaceId,
     );
@@ -595,7 +628,11 @@ export class OrcaChat {
     const { kind, id, nativeId } = target;
     const entries = [];
     const observe = (id, sequence) => entries.push([id, sequence]);
-    const lookup = this.attachments.lookup(this.scope(grant), kind + "/" + id, !!this.paired);
+    const lookup = this.attachments.lookup(
+      this.scope(grant),
+      kind + "/" + id,
+      !!this.paired,
+    );
     if (kind === "group") {
       const room = await this.groups.read(nativeId, grant, runtimeId);
       const { pages } = await this.groups.view(room, grant, runtimeId, lookup, true, [], {
@@ -646,7 +683,16 @@ export class OrcaChat {
       worktrees: trees.map(({ nativeId, ...tree }) => tree),
       agents,
       nativeStreaming: !!this.paired,
-      bots: botRecords.map(botIdentity),
+      bots: botRecords.map((bot) => ({
+        ...botIdentity(bot),
+        ...(grant.manageBotIds.has(bot.id) && {
+          settingsKey: alias("bots", bot.id),
+          defaults: {
+            model: bot.launch?.model || "",
+            effort: bot.launch?.options?.effort || "",
+          },
+        }),
+      })),
       ...(botAgents.length > 0 && { botAgents }),
       conversations: [
         ...direct.map(({ nativeId, ...entry }) => ({
@@ -670,6 +716,25 @@ export class OrcaChat {
     };
   }
 
+  async botDirectory(grant) {
+    if (!this.groups) throw scopeError();
+    const { runtimeId } = await this.rpc("status.get");
+    const [records, agents] = await Promise.all([
+      this.groups.botRecords(grant, runtimeId),
+      this.canCreateBots(grant)
+        ? this.botAgentChoices(runtimeId).catch(() => [])
+        : [],
+    ]);
+    return {
+      agents,
+      bots: records.map((bot) => ({
+        ...botIdentity(bot),
+        key: alias("bots", bot.id),
+        canManage: grant.manageBotIds.has(bot.id),
+      })),
+    };
+  }
+
   async botAgentChoices(runtimeId) {
     return list(
       await this.paired.call("bots.agentChoices", undefined, runtimeId),
@@ -677,7 +742,7 @@ export class OrcaChat {
     ).filter(id);
   }
 
-  async createBot(grant, input, assertCurrent) {
+  async createBot(grant, input, assertCurrent, { openChat = true } = {}) {
     if (!this.canCreateBots(grant)) throw scopeError();
     const { requestId, agent } = input;
     const read = (value, limit) => {
@@ -715,9 +780,10 @@ export class OrcaChat {
         "orca_bot_creation_pending",
         "uncertain",
       );
-    const open = (row) => {
+    const destination = (row) => {
       if (row.payload !== fingerprint) throw invalid();
       if (!row.bot_id) throw unknown();
+      if (!openChat) return { key: alias("bots", row.bot_id) };
       return this.openBot(
         this.access(grant.userId, grant.workspaceId),
         { botId: row.bot_id },
@@ -725,7 +791,7 @@ export class OrcaChat {
       );
     };
     const prior = receipt.get(scope, requestId);
-    if (prior) return open(prior);
+    if (prior) return destination(prior);
 
     const { runtimeId } = await this.rpc("status.get");
     if (!(await this.botAgentChoices(runtimeId)).includes(agent))
@@ -752,7 +818,7 @@ export class OrcaChat {
         "INSERT OR IGNORE INTO orca_bot_creations (scope,request_id,payload) VALUES (?,?,?)",
       )
       .run(scope, requestId, fingerprint);
-    if (!reserved.changes) return open(receipt.get(scope, requestId));
+    if (!reserved.changes) return destination(receipt.get(scope, requestId));
     try {
       const { bot } = await this.paired.call("bots.create", params, runtimeId, {
         mutation: true,
@@ -762,9 +828,9 @@ export class OrcaChat {
       db.prepare(
         "UPDATE orca_bot_creations SET bot_id=? WHERE scope=? AND request_id=?",
       ).run(bot.id, scope, requestId);
-      if (SESSION_ID.test(bot.chatSessionId || ""))
+      if (openChat && SESSION_ID.test(bot.chatSessionId || ""))
         return { kind: "bot", id: alias("bot", bot.chatSessionId) };
-      return open(receipt.get(scope, requestId));
+      return destination(receipt.get(scope, requestId));
     } catch (error) {
       if (
         error instanceof OrcaError &&
@@ -846,7 +912,12 @@ export class OrcaChat {
     input,
     cursor,
     assertCurrent = () => {},
+    mixedSession,
   ) {
+    if (endpoint === "/bots" && method === "GET")
+      return this.botDirectory(grant);
+    if (endpoint === "/bots" && method === "POST")
+      return this.createBot(grant, input, assertCurrent, { openChat: false });
     if (endpoint === "/catalog" && method === "GET") return this.catalog(grant);
     if (endpoint === "/unread" && method === "GET")
       return (await this.unread.scan(grant)).rooms;
@@ -875,7 +946,7 @@ export class OrcaChat {
       if (!bot) throw scopeError();
       return readBotAvatar(this.paired, bot, runtimeId);
     }
-    const route = routePattern.exec(endpoint);
+    const route = routePattern.exec(endpoint) || botSettingsPattern.exec(endpoint);
     if (!route) throw new OrcaError("Orca 操作不存在。", 404, "orca_not_found");
     const [, kind, key, action] = route;
     if (action === "read" && method === "POST") {
@@ -889,12 +960,7 @@ export class OrcaChat {
       assertCurrent();
       return this.unread.read(target.scope, target.room, input.ids);
     }
-    const profile = [
-      "bot-profile",
-      "bot-picture",
-      "bot-soul",
-      "bot-models",
-    ].includes(action);
+    const profile = profileActions.includes(action);
     if (
       ["bot-profile", "goal"].includes(action)
         ? !["GET", "POST"].includes(method)
@@ -902,7 +968,7 @@ export class OrcaChat {
     )
       throw new OrcaError("不支持此操作。", 405, "orca_method");
     if (
-      (profile && kind !== "bot") ||
+      (profile && kind !== "bot" && kind !== "bots") ||
       (action === "archive" && kind !== "direct") ||
       (action === "goal" && kind === "group") ||
       (action === "members" && kind !== "group") ||
@@ -949,9 +1015,23 @@ export class OrcaChat {
         assertWritable();
       });
     }
+    if (
+      kind === "bots" &&
+      input.groupContext !== undefined &&
+      (action === "bot-models" || (action === "bot-profile" && method === "POST"))
+    ) {
+      const session = await this.groupModelSession(
+        grant, target, input.groupContext, mixedSession,
+      );
+      if (session && action === "bot-models" && input.agent === session.provider)
+        return this.sessionOptions(session);
+      if (session && action === "bot-profile" && (input.model || input.effort))
+        return this.saveGroupModel(target, session, input, assertCurrent);
+    }
     if (action === "bot-models") {
       if (!target.canManageBot) throw scopeError();
-      if (input.agent === target.provider) return this.sessionOptions(target);
+      if (target.nativeId && input.agent === target.provider)
+        return this.sessionOptions(target);
       const { agents } = await this.paired.call(
         "bots.agentChoices",
         undefined,
@@ -1079,6 +1159,17 @@ export class OrcaChat {
       return { ...direct, ...common, kind, provider: direct.agent };
     }
     if (!this.groups) throw scopeError();
+    if (kind === "bots") {
+      const records = await this.groups.botRecords(grant, runtimeId);
+      const bot = records.find((item) => alias("bots", item.id) === key);
+      if (!bot || !grant.manageBotIds.has(bot.id)) throw scopeError();
+      return {
+        runtimeId,
+        botRecord: bot,
+        canManageBot: true,
+        soulWrite: has("files.write.identical-noop.v1"),
+      };
+    }
     if (kind === "bot") {
       const records = await this.groups.botRecords(grant, runtimeId);
       const bot = botChats(records).find((row) => row.id === key);
@@ -1118,14 +1209,7 @@ export class OrcaChat {
     const options = await this.rpc("agentSession.options", {
       sessionId: target.nativeId,
     });
-    if (!options) throw rpcError();
-    const report = options.threadGoal;
-    const current = report?.current;
-    const goal =
-      typeof current?.objective === "string" && goalStatuses.has(current.status)
-        ? { objective: current.objective, status: current.status }
-        : null;
-    return { supported: Boolean(report), goal };
+    return readThreadGoal(options);
   }
 
   async changeThreadGoal(target, input, assertCurrent) {
@@ -1163,6 +1247,68 @@ export class OrcaChat {
         "uncertain",
       );
     return { accepted: true };
+  }
+
+  async groupModelSession(grant, target, context, mixedSession) {
+    const bot = target.botRecord;
+    const { kind, id } = context ?? {};
+    if (typeof id !== "string") throw invalid();
+    let nativeId;
+    if (kind === "orca" && /^[a-f0-9]{32}$/.test(id)) {
+      const room = await this.target(grant, "group", id);
+      if (room.runtimeId !== target.runtimeId) throw scopeError();
+      nativeId = room.group.members.find((m) => m.botId === bot.id)?.sessionId;
+    } else if (kind === "mixed" && BOT_ID.test(id) && mixedSession) {
+      nativeId = await mixedSession(id, { ...bot, runtimeId: target.runtimeId });
+      if (nativeId === null) return null;
+    } else throw invalid();
+    if (
+      !/^bot-group-member-[a-z0-9-]+$/i.test(nativeId) ||
+      nativeId === bot.chatSessionId
+    ) throw scopeError();
+    return { nativeId, provider: bot.agent, runtimeId: target.runtimeId };
+  }
+
+  async saveGroupModel(target, session, input, assertCurrent) {
+    const { model, effort } = input;
+    if (input.agent !== undefined && input.agent !== session.provider)
+      throw invalid();
+    const current = await this.sessionOptions(session);
+    const choice = current.models.find((m) => m.id === (model || current.model));
+    if (!choice || (effort && !choice.efforts.some((e) => e.id === effort)))
+      throw invalid();
+    const result = await handleBotProfile(
+      this.paired, target, "POST", "bot-profile", input, assertCurrent,
+    );
+    // Bot launch options seed new sessions only. Existing members keep their
+    // session, history and fence. Changing model can reset effort, so re-read it.
+    try {
+      let options = current;
+      for (const key of ["model", "effort"]) {
+        const value = input[key];
+        if (!value || options[key] === value) continue;
+        const requestId = Date.now() + "-" + randomUUID().replaceAll("-", "");
+        await this.directRoom(
+          session, "set-option", { key, value, requestId }, undefined, assertCurrent,
+        );
+        options = await this.sessionOptions(session);
+        if (options[key] !== value) throw rpcError();
+      }
+      if (options === current) options = await this.sessionOptions(session);
+      if ((model && options.model !== model) || (effort && options.effort !== effort))
+        throw rpcError();
+      return {
+        ...result,
+        applied: { model: options.model, effort: options.effort },
+      };
+    } catch (error) {
+      assertCurrent();
+      if (error.code === "orca_session_changed") throw error;
+      throw new OrcaError(
+        "Bot 默认配置已保存，本群会话尚未确认切换，请刷新后重试。",
+        409, "orca_group_model_unconfirmed", "uncertain",
+      );
+    }
   }
 
   async sessionOptions(target) {

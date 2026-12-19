@@ -1,3 +1,7 @@
+import { BotQuoteCard } from "./orca-quote";
+import { orcaReplyText, quoteText } from "./messenger.ts";
+import { ForwardDraft, BubbleClock, MessageOptions, MessageTime } from "./chat-controls";
+import { useResultTimeline, ResultSettings, useResultSources } from "./result-feed";
 import { sessionIdentity } from "./browser-session";
 import {
   unconfirmedOrcaSends,
@@ -29,8 +33,10 @@ import {
 } from "./orca-composer-controls";
 import { OrcaGoalBanner } from "./orca-goal";
 import { OrcaMarkdown } from "./orca-markdown";
-import { OrcaAvatar, OrcaGroupAvatar } from "./orca-identity";
+import { GroupBotAvatar, OrcaAvatar, OrcaGroupAvatar } from "./orca-identity";
 import {
+  GroupBotPanel,
+  type GroupBotView,
   OrcaBotSettings,
   OrcaGroupSettings,
   OrcaMembers,
@@ -74,7 +80,7 @@ const orca = "/app/orca/";
 const requestId = () =>
   Date.now() + "-" + crypto.randomUUID().replaceAll("-", "");
 const hasDraft = (draft: OrcaDraft) =>
-  Boolean(draft.text || draft.files?.length || draft.goalMode);
+  Boolean(draft.text || draft.files?.length || draft.goalMode || draft.quote);
 type EditLease = {
   messageId: string;
   editId: string;
@@ -249,6 +255,8 @@ export function OrcaNewChat({
     ? "codex"
     : (catalog.agents[0] ?? "");
   const [agent, setAgent] = useState(initialAgent);
+  const selectedTree = catalog.worktrees.find((tree) => tree.key === worktree);
+  const selectedBot = catalog.bots.find((bot) => bot.id === botId);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const attempt = useRef({ key: "", requestId: "" });
@@ -336,6 +344,16 @@ export function OrcaNewChat({
             </select>
           </label>
         )}
+        <p className="orca-target-hint" role="status">
+          {kind === "direct" && selectedTree && agent &&
+            t("{0} 将在 {1} 中回复。", [
+              agent,
+              selectedTree.project + " / " + selectedTree.title,
+            ])}
+          {kind === "bot" && selectedBot &&
+            t("只有 {0} 回复。", [selectedBot.name])}
+          {kind === "group" && t("添加至少两个 Bot，回复对象由群设置决定。")}
+        </p>
         {kind === "direct" ? (
           <>
             <label>
@@ -489,6 +507,14 @@ export function OrcaRoom({
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [goalState, setGoalState] = useState<OrcaGoalState>();
+  const resultRoom = target.kind === "group" ? "" : "orca/" + key;
+  const timeline = useResultTimeline(ctx, resultRoom);
+  useResultSources(
+    (resultRoom ? room?.messages || [] : []).slice(-40)
+      .filter(m => m.role === "assistant" && !m.streaming)
+      .map(m => ({room: resultRoom, content: m.text, at: m.createdAt})),
+    goalState?.goal ? resultRoom : undefined,
+  );
   const [goalBusy, setGoalBusy] = useState(false);
   const [goalRefresh, refreshGoal] = useState(0);
   const goalRevision = room?.goalRevision;
@@ -508,6 +534,15 @@ export function OrcaRoom({
   const imageRequests = useRef(new Map<string, Promise<string>>());
   const previewAbort = useRef<AbortController>(undefined);
   const alive = useRef(true);
+  const [botView, setBotView] = useState<GroupBotView>();
+  const roomBot = (id: string) => {
+    const member = target.kind === "group"
+      ? room?.members?.find((entry) => entry.id === id)
+      : target.kind === "bot" && room?.bot?.id === id ? room.bot : undefined;
+    return member && { ...member, ...bots.find((bot) => bot.id === id) };
+  };
+  const currentBot = botView && roomBot(botView.id);
+  const quotedBot = draft.quote && roomBot(draft.quote.botId);
   const [settings, setSettings] = useState<
     "roster" | "group" | "bot" | "model"
   >();
@@ -805,9 +840,8 @@ export function OrcaRoom({
       return;
     }
     if (
-      !fromCommand &&
-      current.text.trim() &&
-      current.text !== goalState.goal.objective
+      current.quote ||
+      (!fromCommand && current.text.trim() && current.text !== goalState.goal.objective)
     ) {
       setSendIssue(t("请先发送或清空草稿，再编辑目标。"));
       return;
@@ -1201,7 +1235,7 @@ export function OrcaRoom({
       (target.kind === "group" && !room?.revision)
     )
       return;
-    if (!retry && (content.goalMode || goalRevision !== undefined)) {
+    if (!retry && !content.quote && (content.goalMode || goalRevision !== undefined)) {
       const command = content.goalMode
         ? { kind: "set" as const, objective: content.text.trim() }
         : orcaGoalCommand(content.text);
@@ -1233,13 +1267,20 @@ export function OrcaRoom({
       setSendIssue(t("有太多待确认的消息，请先同步或处理。"));
       return;
     }
+    const text = content.quote
+      ? orcaReplyText(content.text, content.quote, target.kind === "group" ? room.members || [] : undefined)
+      : content.text;
+    if (text === null) {
+      setSendIssue(t("请重新选择成员"));
+      return;
+    }
     const keepId = retry
       ? retry.phase === "uncertain"
       : content.requestId || content.messageId;
     const attempt: OrcaDraft = keepId
       ? content
       : {
-          text: content.text,
+          text,
           files: content.files,
           ...(target.kind === "group"
             ? { messageId: crypto.randomUUID(), revision: room.revision }
@@ -1444,6 +1485,8 @@ export function OrcaRoom({
     );
   const confirmed = mergeOrcaMessages(older?.messages, room?.messages);
   const visible = withOrcaSends(confirmed, unconfirmedOrcaSends(outbox, room));
+  const gallery = visible.flatMap(entry => entry.files || []).filter(file => file.image && !file.localOnly);
+  const writable = room && !archived && !archivePending && !edit && !submitting && !draft.requestId && !draft.messageId;
   return (
     <div className="chat-layout">
       <section className="chat-main orca-room" aria-label="Orca">
@@ -1534,7 +1577,8 @@ export function OrcaRoom({
               <span>{t("同步")}</span>
             </Button>
           </div>
-        </header>
+          {resultRoom && <ResultSettings ctx={ctx} room={resultRoom} />}
+      </header>
         {archiveError && (
           <p className="inline-error orca-status" role="alert">{archiveError}</p>
         )}
@@ -1543,7 +1587,22 @@ export function OrcaRoom({
             room={room}
             workspace={workspace}
             onOpen={openMember}
+            bots={bots}
+            onProfile={(id) => setBotView({ id, edit: true })}
             onClose={() => setSettings(undefined)}
+          />
+        )}
+        {currentBot && (
+          <GroupBotPanel
+            key={target.id + ":" + currentBot.id}
+            groupContext={target.kind === "group" ? { kind: "orca", id: target.id } : undefined}
+            bot={currentBot}
+            quick={botView?.quick}
+            workspace={workspace}
+            edit={botView?.edit}
+            onOpen={openMember}
+            onSaved={refreshIdentity}
+            onClose={() => setBotView(undefined)}
           />
         )}
         {settings === "group" && room && (
@@ -1639,8 +1698,9 @@ export function OrcaRoom({
                     {t("暂无聊天记录，发送消息开始对话。")}
                   </p>
                 )}
-              {visible.map((entry) => (
+              {timeline(visible, entry => entry.createdAt, (entry, index) => (
                 <Fragment key={entry.id}>
+                  <MessageTime at={entry.createdAt} previous={visible[index-1]?.createdAt} />
                   {entry.id === unreadBoundary && (
                     <div className="orca-unread-line" role="separator" aria-label={t("未读消息")}>
                       <span>{t("未读消息")}</span>
@@ -1650,29 +1710,26 @@ export function OrcaRoom({
                     className={`orca-message-row is-${entry.role}`}
                     data-orca-message-id={entry.role === "assistant" ? entry.id : undefined}
                   >
-                    <OrcaAvatar
-                      name={
-                        entry.role === "user"
-                          ? ctx.user.name || t("你")
-                          : entry.author
-                      }
-                      workspace={workspace}
-                      image={
-                        entry.role === "user" ? ctx.user.avatar_url : undefined
-                      }
-                      bot={
-                        entry.role === "assistant"
-                          ? entry.botId
-                            ? room?.members?.find((bot) => bot.id === entry.botId)
-                            : room?.bot
-                          : undefined
-                      }
-                    />
+                    {target.kind === "group" && entry.role === "assistant" ? (
+                      <GroupBotAvatar
+                        name={entry.author}
+                        workspace={workspace}
+                        bot={room?.members?.find((bot) => bot.id === entry.botId)}
+                        onProfile={(id) => setBotView({ id })}
+                      />
+                    ) : (
+                      <OrcaAvatar
+                        name={entry.role === "user" ? ctx.user.name || t("你") : entry.author}
+                        workspace={workspace}
+                        image={entry.role === "user" ? ctx.user.avatar_url : undefined}
+                        bot={entry.role === "assistant" ? room?.bot : undefined}
+                      />
+                    )}
                     <article
                       className={`orca-message orca-${entry.role}`}
                       data-streaming={entry.streaming || undefined}
                     >
-                      <small className="orca-message-meta">
+                      <small className="orca-message-meta" hidden={target.kind !== "group"}>
                         <span>{entry.role === "user" ? t("你") : entry.author}</span>
                         {entry.createdAt && (
                           <time dateTime={entry.createdAt}>{dateLabel(entry.createdAt, true)}</time>
@@ -1681,9 +1738,41 @@ export function OrcaRoom({
                       <OrcaMarkdown text={entry.text} />
                       <OrcaFiles
                         files={entry.files}
+                        gallery={gallery}
                         load={room?.canAttach ? loadFile : undefined}
                         thumbnail={(id) => localPreviews.current.get(id)}
                       />
+                      <MessageOptions
+                        text={entry.text}
+                        groupSpeaker={
+                          target.kind === "group"
+                            ? entry.role === "user" ? t("你") : entry.author || t("智能体")
+                            : undefined
+                        }
+                        quote={
+                          writable && entry.text.trim()
+                            ? () => {
+                                const current = draftRef.current;
+                                const botId = entry.role === "assistant" &&
+                                  (target.kind === "group" ? entry.botId : room.bot?.id);
+                                if (!botId || current.goalMode) {
+                                  update({ ...current, quote: undefined, text: quoteText(entry.text, current.text) });
+                                  return;
+                                }
+                                update({
+                                  ...current,
+                                  quote: {
+                                    botId,
+                                    speaker: entry.author,
+                                    text: entry.text,
+                                    recipientId: target.kind === "group" ? botId : undefined,
+                                  },
+                                });
+                              }
+                            : undefined
+                        }
+                      />
+                      <BubbleClock at={entry.createdAt} />
                       {entry.local && (
                         <div
                           className="orca-send-state"
@@ -1770,10 +1859,14 @@ export function OrcaRoom({
                   void loadEarlier();
               }}
             >
-              {t("查看新消息")}
+              ↓ {unread?.count ? t("{0} 条新消息", [unread.count]) : t("查看新消息")}
             </button>
           )}
         </div>
+        {writable && <ForwardDraft append={text => {
+          const current = draftRef.current;
+          update({...current, text: current.text ? current.text + "\n" + text : text});
+        }} />}
         {archived ? (
           <div className="archived-notice orca-archived-notice">
             <span>{t("此会话已归档")}</span>
@@ -1784,6 +1877,39 @@ export function OrcaRoom({
         ) : (
           <OrcaComposer
             workspace={workspace}
+            quoteCard={!edit && draft.quote && (
+              <BotQuoteCard
+                workspace={workspace}
+                bot={quotedBot}
+                speaker={draft.quote.speaker}
+                text={draft.quote.text}
+                onClear={() => update({ ...draftRef.current, quote: undefined })}
+                onSettings={(id, quick) => setBotView({ id, edit: true, quick })}
+                audience={target.kind === "group" ? {
+                  members: room?.members || [],
+                  recipient: draft.quote.recipientId,
+                  change: (recipientId) => {
+                    const current = draftRef.current;
+                    if (current.quote) update({ ...current, quote: { ...current.quote, recipientId } });
+                  },
+                } : undefined}
+              />
+            )}
+            inputHistory={
+              room
+                ? {
+                    scope: draftKey,
+                    read: () =>
+                      confirmed
+                        .filter(
+                          (message) =>
+                            message.role === "user" &&
+                            message.recallable !== false,
+                        )
+                        .map((message) => message.text),
+                  }
+                : undefined
+            }
             completionContext={
               room
                 ? {
@@ -1809,6 +1935,7 @@ export function OrcaRoom({
                   className="button orca-goal-toggle"
                   aria-pressed={Boolean(draft.goalMode)}
                   disabled={
+                    !!draft.quote ||
                     busy ||
                     submitting ||
                     archivePending ||

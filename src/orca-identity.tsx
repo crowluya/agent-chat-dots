@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, jsonBody } from "./api";
 import { sessionIdentity } from "./browser-session";
 import type { OrcaBot } from "./orca-chat-model";
+import { t } from "./i18n";
 import { Avatar } from "./ui";
 
 const mascots = new Set(
@@ -96,5 +97,31 @@ export function OrcaGroupAvatar({
         />
       ))}
     </span>
+  );
+}
+
+export function GroupBotAvatar({
+  bot,
+  name,
+  workspace,
+  onProfile,
+}: {
+  bot?: OrcaBot;
+  name: string;
+  workspace: string;
+  onProfile?: (id: string) => void;
+}) {
+  const avatar = <OrcaAvatar name={name} bot={bot} workspace={workspace} />;
+  if (!bot || !onProfile) return avatar;
+  return (
+    <button
+      type="button"
+      className="group-bot-avatar"
+      aria-label={t("查看 {0} 的资料", [bot.name])}
+      aria-haspopup="dialog"
+      onClick={() => onProfile(bot.id)}
+    >
+      {avatar}
+    </button>
   );
 }

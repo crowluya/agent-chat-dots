@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -115,6 +116,50 @@ test("group settings persist, validate input and reject stale concurrent writes"
       (e) => e.status === 400,
     );
   assert.equal((await f.call("GET", f.endpoint)).data.revision, 2);
+});
+
+test("mixed group edits isolate Orca permissions and retain Orca members through legacy link updates", async (t) => {
+  const f = await fixture(t);
+  const id = randomUUID();
+  const bot = { key: `orca:bot:${id}`, source: "orca", native_id: id };
+  const members = [{ key: "a", source: "multica", native_id: "a" }, bot];
+  let enabled = false;
+  let grant = true;
+  f.store.orcaGroups = {
+    enabled: (groupId) => enabled && groupId === f.group.id,
+    authorize: async (auth, botId) => {
+      if (!grant || botId !== id || auth.workspace !== "workspace")
+        throw Object.assign(Error("Forbidden"), { status: 403 });
+      return { name: "Orca fixture" };
+    },
+  };
+  assert.equal(f.group.members, undefined);
+  await assert.rejects(f.call("PATCH", f.endpoint, { members }), {
+    status: 403,
+  });
+  enabled = true;
+  const saved = (
+    await f.call("PATCH", f.endpoint, { members, expected_revision: 1 })
+  ).data;
+  assert.deepEqual(saved.agent_ids, ["a"]);
+  assert.equal(saved.members.at(-1).name, "Orca fixture");
+  await assert.rejects(
+    f.call("PATCH", f.endpoint, { members, expected_revision: 1 }),
+    { status: 409 },
+  );
+  grant = false;
+  const linked = (
+    await f.call("PATCH", f.endpoint, {
+      agent_ids: ["a", "b"],
+      project_ids: ["q"],
+    })
+  ).data;
+  assert.deepEqual(linked.agent_ids, ["a", "b"]);
+  assert.equal(linked.members.at(-1).key, bot.key);
+  enabled = false;
+  const removed = (await f.call("PATCH", f.endpoint, { members: [members[0]] }))
+    .data;
+  assert(removed.members.every((member) => member.source === "multica"));
 });
 
 test("explicit workspace context stays distinct from the first project; archived groups reject sends", async (t) => {

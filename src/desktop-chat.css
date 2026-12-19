@@ -46,9 +46,8 @@
 .squad-member > .avatar {
   width: 28px;
   height: 28px;
-  border-radius: var(--r-sm);
 }
-.squad-member > span {
+.squad-member > span:not(.avatar) {
   flex: 1;
   font-size: 12px;
   min-width: 0;
@@ -148,7 +147,6 @@
   .live-app .direct-chat-room .chat-header > .avatar {
     width: 38px;
     height: 38px;
-    border-radius: var(--r-sm);
   }
   .live-app .direct-chat-room .chat-header p {
     font-size: 12px;
@@ -170,7 +168,6 @@
   .live-app .direct-chat-room .message > .avatar {
     width: 36px;
     height: 36px;
-    border-radius: var(--r-sm);
   }
   .live-app .direct-chat-room .message-body {
     max-width: min(72%, 760px);

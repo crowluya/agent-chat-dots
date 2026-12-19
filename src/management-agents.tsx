@@ -1,3 +1,5 @@
+import { StatusFilter } from "./status-filter";
+import { statusText } from "./status-text.ts";
 import { useState, type ReactNode } from "react";
 import {
   Avatar,
@@ -35,6 +37,7 @@ export type ManagementPageContext = Omit<ManagementUIContext, "management"> & {
   refresh: () => Promise<void>;
 };
 export type AgentSlots = {
+  sourcePicker?: ReactNode;
   avatar?: (agent: AgentProfile, size?: string) => ReactNode;
   actions?: (agent: AgentProfile, changed: () => void) => ReactNode;
   details?: (
@@ -125,6 +128,7 @@ function AgentProfileForm({
   const [suppress, setSuppress] = useState(true);
   return (
     <Modal
+      className="agent-profile-editor"
       title={agent ? translate("编辑智能体") : translate("新建智能体")}
       onClose={onClose}
       wide
@@ -315,8 +319,21 @@ export function AgentsModule({
     [managingGroups, setManagingGroups] = useState(false),
     [groupName, setGroupName] = useState(""),
     [groupMembers, setGroupMembers] = useState<string[]>([]);
-  const letter = (name: string) =>
-    /^[a-z]/i.test(name) ? name[0].toUpperCase() : "#";
+  const [status, setStatus] = useState("");
+  const available = ctx.management.agents.filter((a) => !a.archivedAt);
+  const visible = available
+    .filter(
+      (a) =>
+        (!status || a.status === status) &&
+        (view === "all" ||
+          (view === "favorites"
+            ? favoriteAgents.includes(a.id)
+            : agentGroups[view.slice(6)]?.includes(a.id))) &&
+        `${a.name} ${a.description ?? ""}`
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, getLocale()));
   const detail = useManagementRead<AgentProfile | null>(
     ctx,
     ["agent", id],
@@ -324,6 +341,10 @@ export function AgentsModule({
     (signal) =>
       id ? ctx.management.client.agent(id, signal) : Promise.resolve(null),
   );
+  const activeTab =
+    config && slots.tabs?.some((item) => item.key === "config")
+      ? "config"
+      : tab;
   const selected =
     detail.data || ctx.management.agents.find((a) => a.id === id);
   const avatar = (agent: AgentProfile, size?: string) =>
@@ -343,6 +364,7 @@ export function AgentsModule({
             </Button>
           )}
         </div>
+        {slots.sourcePicker}
         <div className="sidebar-search">
           <SearchBox
             value={search}
@@ -388,100 +410,57 @@ export function AgentsModule({
             </select>
           )}
         </div>
-        <nav
-          className="agent-letter-index"
-          aria-label={translate("名称索引（中文按拼音排序，归入 #）")}
-        >
-          {[
-            ...new Set(
-              ctx.management.agents
-                .filter((a) => !a.archivedAt)
-                .map((a) => letter(a.name)),
-            ),
-          ]
-            .sort()
-            .map((l) => (
-              <button
-                key={l}
-                onClick={() =>
-                  document
-                    .getElementById(`agent-index-${l}`)
-                    ?.scrollIntoView({ block: "nearest" })
-                }
-              >
-                {l}
-              </button>
-            ))}
-        </nav>
+        <StatusFilter items={available} value={status} onChange={setStatus} />
         <div className="sidebar-scroll agent-groups">
           <details open>
             <summary>
               {translate("智能体（")}
-              {ctx.management.agents.filter((a) => !a.archivedAt).length}）
+              {visible.length}）
             </summary>
-            {ctx.management.agents
-              .filter(
-                (a) =>
-                  !a.archivedAt &&
-                  (view === "all" ||
-                    (view === "favorites"
-                      ? favoriteAgents.includes(a.id)
-                      : agentGroups[view.slice(6)]?.includes(a.id))) &&
-                  `${a.name} ${a.description}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-              )
-              .sort((a, b) => a.name.localeCompare(b.name, getLocale()))
-              .map((a, index, all) => (
-                <div
-                  id={
-                    all.findIndex(
-                      (item) => letter(item.name) === letter(a.name),
-                    ) === index
-                      ? `agent-index-${letter(a.name)}`
-                      : undefined
-                  }
-                  className={`agent-list-row ${id === a.id ? "active" : ""}`}
-                  key={a.id}
+            {visible.map((a) => (
+              <div
+                className={`agent-list-row ${id === a.id ? "active" : ""}`}
+                key={a.id}
+              >
+                <button
+                  className="agent-select"
+                  onClick={() => {
+                    setTab("overview");
+                    ctx.go(`/agents/${encodeURIComponent(a.id)}`);
+                  }}
                 >
-                  <button
-                    className="agent-select"
-                    onClick={() => {
-                      setTab("overview");
-                      ctx.go(`/agents/${encodeURIComponent(a.id)}`);
-                    }}
-                  >
-                    {avatar(a)}
-                    <div className="row-text">
-                      <strong>{a.name}</strong>
-                      <span>{a.description || translate("尚未填写描述")}</span>
-                    </div>
-                    <span className="online">{a.status}</span>
-                  </button>
-                  <button
-                    className="agent-favorite"
-                    aria-label={`${favoriteAgents.includes(a.id) ? translate("取消常用") : translate("设为常用")}${a.name}`}
-                    aria-pressed={favoriteAgents.includes(a.id)}
-                    onClick={() =>
-                      setFavoriteAgents(
-                        favoriteAgents.includes(a.id)
-                          ? favoriteAgents.filter((id) => id !== a.id)
-                          : [...favoriteAgents, a.id],
-                      )
-                    }
-                  >
-                    <Icon name="pin" size={16} />
-                  </button>
-                </div>
-              ))}
-            {!ctx.management.agents.some(
-              (a) =>
-                !a.archivedAt &&
-                (view === "all" ||
-                  (view === "favorites"
-                    ? favoriteAgents.includes(a.id)
-                    : agentGroups[view.slice(6)]?.includes(a.id))),
-            ) && <p className="list-empty">{translate("此分组暂无智能体")}</p>}
+                  {avatar(a)}
+                  <div className="row-text">
+                    <strong>{a.name}</strong>
+                    <span>{a.description || translate("尚未填写描述")}</span>
+                  </div>
+                  <span className="agent-state" data-state={a.status}>
+                    {statusText[a.status] || a.status}
+                  </span>
+                </button>
+                <button
+                  className="agent-favorite"
+                  aria-label={`${favoriteAgents.includes(a.id) ? translate("取消常用") : translate("设为常用")}${a.name}`}
+                  aria-pressed={favoriteAgents.includes(a.id)}
+                  onClick={() =>
+                    setFavoriteAgents(
+                      favoriteAgents.includes(a.id)
+                        ? favoriteAgents.filter((id) => id !== a.id)
+                        : [...favoriteAgents, a.id],
+                    )
+                  }
+                >
+                  <Icon name="pin" size={16} />
+                </button>
+              </div>
+            ))}
+            {!visible.length && (
+              <p className="list-empty" role="status">
+                {search || status
+                  ? translate("没有匹配结果")
+                  : translate("此分组暂无智能体")}
+              </p>
+            )}
           </details>
           {ctx.management.agents.some((a) => a.archivedAt) && (
             <details>
@@ -600,11 +579,23 @@ export function AgentsModule({
             retry={detail.reload}
           >
             {selected ? (
-              <section className="live-module-page page-pad">
+              <section className="live-module-page page-pad agent-profile">
                 <header className="page-heading">
                   {avatar(selected, "large")}
                   <div className="grow">
-                    <h1>{selected.name}</h1>
+                    <h1>
+                      {selected.name}{" "}
+                      <span
+                        className="agent-state"
+                        data-state={
+                          selected.archivedAt ? "archived" : selected.status
+                        }
+                      >
+                        {selected.archivedAt
+                          ? translate("已归档")
+                          : statusText[selected.status] || selected.status}
+                      </span>
+                    </h1>
                     <p>{selected.description}</p>
                   </div>
                   {can(ctx.management.capabilities, "agents.update") && (
@@ -624,11 +615,10 @@ export function AgentsModule({
                   ].map(([key, label]) => (
                     <button
                       key={key}
-                      className={
-                        (config ? "config" : tab) === key ? "active" : ""
-                      }
+                      aria-pressed={activeTab === key}
+                      className={activeTab === key ? "active" : ""}
                       onClick={() => {
-                        setTab(key);
+                        setTab(key === "config" ? "overview" : key);
                         ctx.go(
                           `/agents/${encodeURIComponent(id)}${key === "config" ? "/config" : ""}`,
                         );
@@ -638,7 +628,11 @@ export function AgentsModule({
                     </button>
                   ))}
                 </div>
-                {(config ? "config" : tab) === "activity" ? (
+                {activeTab === "config" ? (
+                  <div className="live-detail-grid">
+                    {slots.details?.(selected, "config", changed)}
+                  </div>
+                ) : activeTab === "activity" ? (
                   slots.details?.(selected, "activity", changed)
                 ) : (
                   <div className="live-detail-grid">
@@ -650,19 +644,21 @@ export function AgentsModule({
                         <dd>
                           {selected.archivedAt
                             ? translate("已归档")
-                            : selected.status}
+                            : statusText[selected.status] || selected.status}
                         </dd>
                       </dl>
                     </Card>
                     <Card title={translate("角色与指令")} icon="file">
                       <div className="instructions-text">
                         {selected.instructions === null
-                          ? translate(selected.instructionsReadReason || "")
+                          ? translate(
+                              selected.instructionsReadReason ||
+                                "暂无可显示的指令",
+                            )
                           : selected.instructions ||
                             translate("尚未配置角色指令")}
                       </div>
                     </Card>
-                    {slots.details?.(selected, "config", changed)}
                     <Card title={translate("关联项目")} icon="folder">
                       {ctx.management.projects.length ? (
                         ctx.management.projects.map((p) => (

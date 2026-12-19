@@ -12,6 +12,7 @@ import {
   conversationActivities,
 } from "../src/chat-model.ts";
 import type { Agent, Group, ChatSession, ChatMessage } from "../src/api.ts";
+import { groupMentionTarget, memberFromKey } from "../src/group-members.ts";
 const agents = [
   { id: "a", name: "Leader" },
   { id: "b", name: "Helper" },
@@ -77,6 +78,26 @@ test("group routing defaults to the captain and distinguishes workspace from def
     /同名/,
   );
   assert.equal(mentionedRecipient("@Helper hi", group, duplicate, "b"), "b");
+});
+
+test("mixed routing recognizes Orca links and rejects an ambiguous plain-text mention", () => {
+  const key = "orca:bot:dec00000-0000-4000-8000-000000000005";
+  const mixed = {
+    ...group,
+    members: [...group.agent_ids.map(memberFromKey), memberFromKey(key)],
+  };
+  const roster = [...agents, { id: key, name: "Navigator" } as Agent];
+  assert.equal(groupRecipient(mixed, key), key);
+  assert.equal(groupRecipient(mixed, ""), "a");
+  assert.equal(mentionedRecipient("@Navigator help", mixed, roster), key);
+  const linked = `[@Navigator](${groupMentionTarget(key)}) help`;
+  assert.equal(mentionedRecipient(linked, mixed, roster), key);
+  roster[1] = { ...roster[1], name: "Navigator" };
+  assert.throws(
+    () => mentionedRecipient("@Navigator help", mixed, roster, "b"),
+    /同名/,
+  );
+  assert.equal(mentionedRecipient(linked, mixed, roster, "b"), key);
 });
 
 test("shared history crosses group lanes while excluding private messages and recursive context", () => {

@@ -125,16 +125,28 @@ export function MobilePages({
               ctx.runtimes.filter((r) => r.status === "online").length,
             ]),
           )}
-          {row(translate("用量分析"), "chart", "/statistics/quota")}
-          {row(translate("额度信息"), "database", "/statistics/quota")}
         </section>
-        <section className="mobile-menu">
+        <section className="mobile-menu mobile-statistics">
+          {row(
+            translate("用量分析"),
+            "chart",
+            "/statistics/usage",
+            translate("Token 趋势与排行"),
+          )}
+          {row(
+            translate("额度信息"),
+            "database",
+            "/statistics/quota",
+            translate("余额与重置时间"),
+          )}
           {row(
             "Coding Plan",
             "shield",
             "/statistics/quota",
-            translate("GLM · Codex · Devin 用量"),
+            translate("服务商套餐额度"),
           )}
+        </section>
+        <section className="mobile-menu">
           <button className="mobile-settings" onClick={onSettings}>
             <Icon name="settings" />
             {translate("设置")}
@@ -226,6 +238,11 @@ export function MobilePages({
           ).values(),
         ]
       : entries;
+  const matches = subset.filter(([label]) =>
+    [label, translate(label)].some((value) =>
+      value.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  );
   return (
     <main id="main-content" className="mobile-home">
       <h1>
@@ -241,11 +258,14 @@ export function MobilePages({
         placeholder={translate("搜索发现入口…")}
       />
       <section className="mobile-menu">
-        {subset
-          .filter(([label]) =>
-            label.toLowerCase().includes(search.toLowerCase()),
-          )
-          .map(([label, icon, target]) => row(label, icon, target, "", true))}
+        {!!subset.length && !matches.length && (
+          <p className="list-empty" role="status">
+            {translate("没有匹配结果")}
+          </p>
+        )}
+        {matches.map(([label, icon, target]) =>
+          row(label, icon, target, "", true),
+        )}
         {!subset.length && (
           <p>{translate("暂无记录，请从发现页访问或添加常用。")}</p>
         )}

@@ -29,7 +29,7 @@ const privateRead = (file, limit) => {
 const userFields = ["id", "name", "email", "avatar_url"];
 
 // The cookie is opaque. Only this private, encrypted server file holds upstream
-// credentials. Socket handles and cached workspace authorization never persist.
+// credentials. Socket handles and workspace overview caches never persist.
 export class AuthSessions extends Map {
   constructor({ file, binding, now = Date.now } = {}) {
     super();
@@ -105,7 +105,6 @@ export class AuthSessions extends Map {
             ...row,
             connections: new Set(),
             overviews: new Map(),
-            workspaces: new Set(),
           });
       }
     } catch {
