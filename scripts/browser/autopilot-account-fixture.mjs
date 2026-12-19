@@ -73,7 +73,7 @@ export function createAutopilotAccountFixture(workspace) {
         autopilot: {
           ...a,
           execution_mode: a.id === autos[3].id ? "run_only" : "create_issue",
-          assignee_id: "ee8f7474-7406-4178-b8bc-5085f62f9ec2",
+          assignee_id: "dec00000-0000-4000-8000-000000000000",
           description: "隔离自动化配置，不执行真实 Agent",
           can_write: false,
         },

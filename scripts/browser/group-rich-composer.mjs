@@ -24,7 +24,7 @@ export async function verifyGroupRichComposer({ page, output, upload }) {
       async () => (await (await fetch("/__qa/operations")).json()).groupPosts,
     );
   await page.fill(editor, "");
-  await page.click('button[aria-label="引用Mika的消息"]');
+  await page.click('button[aria-label="引用Mira的消息"]');
   check(
     (await state()).quote.includes("我已核对布局。"),
     "quote preview shows original speaker and content",
@@ -52,7 +52,7 @@ export async function verifyGroupRichComposer({ page, output, upload }) {
   );
   check(
     (await state()).draft.includes(
-      "mention://agent/548b9217-6c79-475b-a344-c066dd153f57",
+      "mention://agent/dec00000-0000-4000-8000-000000000001",
     ),
     "mention persists stable Agent ID",
   );
@@ -126,7 +126,7 @@ export async function verifyGroupRichComposer({ page, output, upload }) {
     "send includes quoted source ID",
   );
   check(
-    sent.agent_id === "548b9217-6c79-475b-a344-c066dd153f57",
+    sent.agent_id === "dec00000-0000-4000-8000-000000000001",
     "inline mention selects the actual message recipient after reload and upload",
   );
   check(
@@ -149,7 +149,7 @@ export async function verifyGroupRichComposer({ page, output, upload }) {
     "saved message retains visible quoted original after reload",
   );
   await page.fill(editor, "plain");
-  await page.click('button[aria-label="引用Mika的消息"]');
+  await page.click('button[aria-label="引用Mira的消息"]');
   await page.click('button[aria-label="取消引用"]');
   check(
     !(await state()).quote && (await state()).draft === "plain",
@@ -222,7 +222,7 @@ export async function verifyGroupRichComposer({ page, output, upload }) {
     (await state()).draft.includes("\n第二行"),
     "Shift+Enter inserts a line break",
   );
-  await page.click('button[aria-label="引用Mika的消息"]');
+  await page.click('button[aria-label="引用Mira的消息"]');
   await page.setInputFiles(".issue-group-room input[type=file]", [upload]);
   await page.waitForSelector(".group-pending-file img");
   const layouts = [];

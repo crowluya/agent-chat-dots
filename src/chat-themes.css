@@ -1,0 +1,518 @@
+/* WeChat stays the default. These rules layer the other two layouts onto
+   the same message list and editor so switching never remounts a draft. */
+:root:is([data-theme="qq"], [data-theme="whatsapp"]) .live-app {
+  --selected-row: var(--active);
+  --secondary-ink: light-dark(#536572, #afc0cd);
+  --action-ink: var(--nav-active-color);
+  --nav-active: var(--nav-active-color);
+
+  & .chat-sidebar .search-box {
+    background: var(--field-bg);
+    border-radius: 24px;
+    padding-inline: 14px;
+  }
+  & .chat-sidebar .chat-list-tabs {
+    gap: 5px;
+    padding-block: 7px;
+    flex-wrap: wrap;
+  }
+  & .chat-list-tabs > button.active:not(.icon-button)::after,
+  & .chat-sidebar .conversation + .conversation::before {
+    content: none;
+  }
+  & .chat-sidebar .chat-list-tabs > button:not(.icon-button) {
+    border-radius: 20px;
+    padding: 6px 11px;
+    color: var(--secondary-ink);
+  }
+  &
+    .chat-sidebar
+    .chat-list-tabs
+    > button:not(.icon-button):is(:hover, .active) {
+    color: var(--action-ink);
+    background: var(--accent-soft);
+  }
+  & .chat-sidebar .unified-conversations {
+    border: 0;
+  }
+  & .chat-sidebar .conversation .row-meta {
+    align-items: flex-end;
+    gap: 5px;
+  }
+  & .chat-sidebar .row-meta :is(.count, .orca-unread-dot) {
+    position: static;
+    transform: none;
+    box-shadow: none;
+  }
+  & .chat-main .messages .message.mine .bubble,
+  & .orca-message-row .orca-message.orca-user {
+    color: var(--bubble-out-text);
+  }
+  & .chat-main .composer .group-rich-input:focus-within,
+  & .orca-composer .orca-composer-input:focus-within {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  & .chat-main .composer .group-rich-input {
+    border-radius: 16px;
+    padding-inline: 10px;
+  }
+  & .chat-main .composer .composer-tools .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  & .chat-main .composer .composer-more > svg,
+  & .orca-composer .composer-more > svg {
+    border: 0;
+    width: 21px;
+    height: 21px;
+    padding: 0;
+  }
+  &
+    .chat-main
+    .composer
+    :is(.direct-composer-footer, .composer-footer)
+    .button.primary,
+  & .orca-composer .button.primary {
+    border-radius: 22px;
+  }
+  & .chat-main .chat-header .header-actions > .icon-button:hover {
+    border-radius: 50%;
+  }
+  & .orca-composer .orca-composer-input {
+    background: var(--surface);
+    border-radius: 18px;
+    padding-inline: 6px;
+  }
+  @media (max-width: 760px) {
+    & .chat-main .composer .composer-tools .icon-button {
+      width: 44px;
+      height: 44px;
+    }
+    & .chat-main .composer .composer-toolbar .composer-tools {
+      flex: 1;
+      justify-content: space-between;
+    }
+    &
+      .chat-main
+      .composer
+      .composer-toolbar
+      .composer-tools
+      > :is(.icon-button, details) {
+      flex: 1 0 32px;
+      max-width: 44px;
+      min-width: 0;
+    }
+    & .chat-main .composer .composer-toolbar .composer-tools > details summary {
+      width: 100%;
+    }
+    & .chat-main .composer .composer-toolbar .group-send-options > summary {
+      max-width: 90px;
+    }
+
+    & .issue-group-room .composer-toolbar {
+      flex-wrap: wrap;
+    }
+    & .issue-group-room .composer-tools {
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    & .chat-main .composer .group-rich-editor {
+      padding-inline: 3px;
+    }
+  }
+}
+
+:root[data-theme="qq"] .live-app {
+  --nav-active-color: light-dark(#006bb8, #80d5ff);
+  --send-fill: light-dark(#216ee0, #326bcb);
+  --chat-paper: light-dark(#f1f5fb, #121a24);
+  --selected-row: light-dark(#d6ecff, #203c55);
+
+  & .primary-nav {
+    background: linear-gradient(var(--accent-soft), var(--bg-nav) 60%);
+  }
+  & .chat-sidebar {
+    background: var(--surface);
+  }
+  & .chat-sidebar .sidebar-heading {
+    padding-bottom: 12px;
+    background: linear-gradient(108deg, var(--accent-soft), var(--surface));
+  }
+  & .chat-sidebar .sidebar-heading .icon-button {
+    border-radius: 50%;
+    background: var(--action-ink);
+    color: var(--surface);
+    width: 34px;
+    height: 34px;
+  }
+  & .chat-sidebar .search-row {
+    padding-top: 9px;
+  }
+  & .chat-sidebar .unified-conversations {
+    padding-inline: 8px;
+  }
+  & .chat-sidebar .unified-conversations .conversation {
+    padding: 10px 9px;
+    border-radius: 13px;
+    margin-bottom: 2px;
+  }
+  & .chat-sidebar .conversation[data-pinned]:not(.active, :hover) {
+    background: var(--bg-panel);
+  }
+  & .chat-sidebar .conversation > .avatar {
+    width: 46px;
+    height: 46px;
+  }
+  & .chat-sidebar .row-meta .count {
+    background: #df3346;
+    font-weight: 600;
+    padding-inline: 6px;
+    border-radius: 12px;
+  }
+  & .chat-main .chat-header {
+    background: var(--chat-paper);
+    border-color: transparent;
+  }
+  & .chat-main .messages .message,
+  & .orca-message-row {
+    gap: 9px;
+    margin-block: 15px;
+  }
+  & .messages .message:not(.result-message) .bubble,
+  & .orca-message-row .orca-message:not(.orca-thinking) {
+    border-radius: 5px 18px 18px 18px;
+    padding: 10px 15px;
+    box-shadow: 0 2px 5px #2335490a;
+    &::before {
+      content: none;
+    }
+  }
+  & .messages .message.mine .bubble,
+  & .orca-message-row .orca-message.orca-user {
+    border-radius: 18px 5px 18px 18px;
+    background: light-dark(#bde5ff, #234560);
+  }
+  & .chat-main .composer .group-rich-input {
+    background: var(--field-bg);
+  }
+  @media (max-width: 760px) {
+    & .chat-sidebar .sidebar-heading {
+      background: linear-gradient(
+        112deg,
+        light-dark(#c7ecff, #15324c),
+        var(--accent-soft)
+      );
+      padding: 14px 16px;
+    }
+    & .chat-main .composer-wrap {
+      background: var(--surface);
+      border: 0;
+    }
+    & .chat-main .composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 3px 7px;
+      align-items: center;
+    }
+    & .chat-main .composer > :is(.composer-tools, .composer-toolbar) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: space-between;
+      padding: 0;
+    }
+    & .chat-main .composer > .group-rich-input {
+      grid-column: 1;
+      grid-row: 1;
+      width: 100%;
+    }
+    & .chat-main .composer > :is(.direct-composer-footer, .composer-footer) {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0;
+    }
+    & .chat-main .composer .composer-tools .composer-more > svg {
+      width: 24px;
+      height: 24px;
+      border: 1.7px solid;
+      padding: 2px;
+    }
+  }
+}
+
+:root[data-theme="whatsapp"] .live-app {
+  --nav-active-color: light-dark(#087c57, #74e4bc);
+  --send-fill: light-dark(#008470, #117f73);
+  --selected-row: light-dark(#e9efee, #244037);
+  --chat-paper: light-dark(#efeae2, #0c161b);
+  --outgoing: light-dark(#d9fdd3, #075447);
+
+  &
+    :is(.nav-items, .nav-bottom, .mobile-bottom-nav)
+    > button:is([aria-current="page"], [aria-pressed="true"])
+    .navigation-glyph {
+    background: var(--accent-soft);
+    box-sizing: content-box;
+    padding: 4px 13px;
+    margin-block: -4px;
+    border-radius: 20px;
+  }
+  & .chat-sidebar {
+    background: var(--surface);
+  }
+  & .chat-sidebar .sidebar-heading h1 {
+    color: var(--action-ink);
+  }
+  & .chat-sidebar .sidebar-heading .icon-button {
+    color: var(--action-ink);
+  }
+  & .chat-sidebar .chat-list-tabs > button:not(.active, .icon-button) {
+    background: var(--field-bg);
+  }
+  & .chat-sidebar .conversation > .avatar {
+    width: 48px;
+    height: 48px;
+  }
+  & .chat-sidebar .conversation:has(.count, .orca-unread-dot) .row-meta small {
+    color: var(--action-ink);
+    font-weight: 600;
+  }
+  & .chat-sidebar .conversation .row-meta :is(.count, .orca-unread-dot) {
+    background: var(--action-ink);
+    color: var(--surface);
+  }
+  & .chat-main .messages {
+    background: var(--chat-paper) url("./chat-paper.svg") repeat;
+  }
+  & .chat-main .group-time-divider {
+    width: fit-content;
+    border-radius: 8px;
+    padding: 4px 10px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px #0001;
+  }
+  & .chat-main .messages .message,
+  & .orca-message-row {
+    margin-block: 9px;
+    gap: 9px;
+  }
+  & .messages .message.mine > .avatar,
+  & .direct-chat-room .messages .message > .avatar,
+  & .orca-message-row.is-user > .avatar,
+  & .orca-message-row:has(.orca-message-meta[hidden]) > .avatar {
+    display: none;
+  }
+  & .messages .message-meta > span:first-child,
+  & .orca-message-meta > span:first-child {
+    color: var(--action-ink);
+    font-weight: 650;
+  }
+  & .messages .message:not(.result-message) .bubble,
+  & .orca-message-row .orca-message:not(.orca-thinking) {
+    border-radius: 0 10px 10px;
+    box-shadow: 0 1px 1.5px #0002;
+    padding: 7px 11px;
+    &::before {
+      top: 0;
+      left: -7px;
+      height: 12px;
+      width: 9px;
+      transform: none;
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+    }
+  }
+  & .messages .message.mine .bubble,
+  & .orca-message-row .orca-message.orca-user {
+    border-radius: 10px 0 10px 10px;
+    &::before {
+      left: auto;
+      right: -7px;
+      transform: scaleX(-1);
+    }
+  }
+  & .bubble-clock {
+    display: block;
+    text-align: right;
+    margin-top: 2px;
+    color: var(--secondary-ink);
+    font-size: 11px;
+    line-height: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .quick-reply {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    color: var(--action-ink);
+    width: 32px;
+    height: 32px;
+    left: calc(100% + 30px);
+    top: 0;
+    border-radius: 50%;
+    box-shadow: var(--shadow-1);
+    opacity: 0;
+    pointer-events: none;
+  }
+  & :is(.mine, .orca-user) .quick-reply {
+    left: auto;
+    right: calc(100% + 30px);
+  }
+  & .quick-reply:focus-visible,
+  & .quick-reply[data-ready] {
+    opacity: 1;
+  }
+  & .chat-main .messages .orca-message-row .orca-message {
+    max-width: min(calc(100% - 70px), 720px);
+  }
+  & .chat-main .composer-wrap,
+  & .chat-main .composer,
+  & .chat-main .orca-composer {
+    background: var(--bg-nav);
+  }
+  & .chat-main .composer .group-rich-input {
+    background: var(--surface);
+    border-radius: 22px;
+    padding-inline: 15px;
+  }
+  & .chat-main .composer :is(.direct-composer-footer, .composer-footer) {
+    background: transparent;
+    padding: 0;
+    & .button.primary:has(.lucide-send) {
+      padding: 0;
+      min-width: 44px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 0;
+      gap: 0;
+      & svg {
+        display: block;
+        width: 21px;
+        height: 21px;
+      }
+    }
+  }
+  @media (min-width: 761px) {
+    & .messages {
+      --chat-message-gutter: 80px;
+    }
+    &
+      .messages
+      :is(.message, .orca-message-row):is(:hover, :focus-within)
+      .quick-reply {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (min-width: 1024px) {
+    & .chat-main .composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 10px 16px;
+      gap: 4px 10px;
+    }
+    & .chat-main .composer > :is(.composer-tools, .composer-toolbar) {
+      grid-column: 1 / -1;
+    }
+    & .chat-main .composer > :is(.direct-composer-footer, .composer-footer) {
+      align-self: end;
+    }
+    &
+      .chat-main
+      .composer
+      > :is(.direct-composer-footer, .composer-footer)
+      > span {
+      display: none;
+    }
+    & .chat-main .composer > .group-rich-input {
+      min-width: 0;
+    }
+    & .direct-chat-room .composer {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    & .direct-chat-room .composer > .composer-tools {
+      grid-column: 1;
+    }
+    & .direct-chat-room .composer > .direct-composer-footer {
+      align-self: center;
+    }
+    & .direct-chat-room .composer .group-rich-input {
+      align-self: stretch;
+      padding-block: 6px;
+    }
+  }
+  @media (max-width: 760px) {
+    & .chat-sidebar .sidebar-heading .icon-button {
+      position: absolute;
+      z-index: 3;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      right: 20px;
+      width: 54px;
+      height: 54px;
+      color: var(--surface);
+      background: var(--action-ink);
+      border-radius: 17px;
+      box-shadow: 0 3px 8px #0002;
+    }
+    & .chat-sidebar {
+      position: relative;
+    }
+    & .chat-sidebar .unified-conversations {
+      padding-bottom: 90px;
+    }
+    & .messages .quick-reply {
+      left: 0;
+      right: auto;
+      top: 0;
+      z-index: 2;
+    }
+    & .issue-group-room .composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 4px;
+    }
+    & .issue-group-room .composer-toolbar {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.qq-profile {
+  display: none;
+}
+@media (max-width: 760px) {
+  .live-app .chat-sidebar .qq-profile {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .qq-profile .avatar {
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+}
+@media (min-width: 761px) {
+  :root[data-theme="qq"]
+    .live-app
+    .chat-sidebar
+    .unified-conversations
+    .conversation.active {
+    color: var(--surface);
+    background: var(--action-ink);
+    & :is(strong, small, .row-text > span, .row-meta small) {
+      color: inherit;
+    }
+  }
+}
+:root[data-theme="whatsapp"] .live-app .chat-sidebar .chat-list-tabs {
+  gap: 3px;
+  padding-inline: 8px;
+  & > button:not(.icon-button) {
+    padding-inline: 8px;
+  }
+}

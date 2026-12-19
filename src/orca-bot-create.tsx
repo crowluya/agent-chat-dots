@@ -33,13 +33,16 @@ export function OrcaBotCreate({
   workspace,
   agents,
   onCreated,
+  onManage,
   onCancel,
 }: {
   workspace: string;
   agents: string[];
-  onCreated: (target: OrcaTarget) => void;
   onCancel: () => void;
-}) {
+} & (
+  | { onCreated: (target: OrcaTarget) => void; onManage?: never }
+  | { onManage: (key: string) => void; onCreated?: never }
+)) {
   const [draftId] = useState(() => crypto.randomUUID());
   const [template, setTemplate] = useState("");
   const [name, setName] = useState("");
@@ -116,15 +119,19 @@ export function OrcaBotCreate({
     setAsking(false);
     setError("");
     try {
-      const target = await api<OrcaTarget>(
-        "/app/orca/bot-create",
-        workspace,
-        jsonBody({
-          ...input,
-          requestId: attempt.current.id,
-        }),
-      );
-      onCreated(target);
+      const body = jsonBody({ ...input, requestId: attempt.current.id });
+      if (onManage) {
+        const result = await api<{ key: string }>(
+          "/app/orca/bots",
+          workspace,
+          body,
+        );
+        onManage(result.key);
+      } else {
+        onCreated(
+          await api<OrcaTarget>("/app/orca/bot-create", workspace, body),
+        );
+      }
     } catch (failure) {
       setError(errorText(failure));
     } finally {

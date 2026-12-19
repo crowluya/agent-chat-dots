@@ -228,7 +228,7 @@ const server = createServer(async (req, res) => {
           {
             id: "weak-restore",
             content: "recovered queue text",
-            agent_id: "ee8f7474-7406-4178-b8bc-5085f62f9ec2",
+            agent_id: "dec00000-0000-4000-8000-000000000000",
             project_id: null,
             topic_id: "restored-topic",
             preparation_id: "restored-preparation",

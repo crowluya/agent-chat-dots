@@ -1,3 +1,4 @@
+import { appendedMessages } from "./messenger.ts";
 import { t as translate } from "./i18n.ts";
 import {
   useEffect,
@@ -18,12 +19,14 @@ export function ChatHistoryFrame({
   children,
   scrollRef,
   following,
+  messageIds,
   points,
   bottomThreshold = 120,
 }: {
   children: ReactNode;
   scrollRef: RefObject<HTMLDivElement | null>;
   following: RefObject<boolean>;
+  messageIds: string[];
   points: HistoryPoint[];
   bottomThreshold?: number;
 }) {
@@ -31,6 +34,14 @@ export function ChatHistoryFrame({
   latest.current = points;
   const rail = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ away: false, long: false, active: 0 });
+  const tail = useRef<string | undefined>(undefined);
+  const [arrivals, setArrivals] = useState(0);
+  useEffect(() => {
+    const n = appendedMessages(messageIds, tail.current);
+    tail.current = messageIds.at(-1);
+    if (!view.away) setArrivals(0);
+    else if (n) setArrivals(value => value + n);
+  }, [view.away, messageIds]);
   const [preview, setPreview] = useState<number | null>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const keys = points.map((p) => p.id).join(":");
@@ -184,7 +195,7 @@ export function ChatHistoryFrame({
         <button
           type="button"
           className="chat-jump-latest"
-          aria-label={translate("回到最新消息")}
+          aria-label={arrivals ? translate("{0} 条新消息", [arrivals]) : translate("回到最新消息")}
           title={translate("回到最新消息")}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -197,6 +208,7 @@ export function ChatHistoryFrame({
           }}
         >
           <Icon name="down" size={20} />
+          {arrivals > 0 && <span>{translate("{0} 条新消息", [arrivals])}</span>}
         </button>
       )}
       {view.long && points.length >= 3 && (

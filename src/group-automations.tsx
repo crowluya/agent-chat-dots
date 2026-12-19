@@ -261,7 +261,10 @@ export function GroupAutomationsDialog({
                       )
                     }
                   />
-                  {translate("推送到本群")}
+                  <span>
+                    {translate("推送到本群")}
+                    <small>{translate("群成员可见，订阅不会启动新运行。")}</small>
+                  </span>
                 </label>
               )}
               <button

@@ -37,7 +37,15 @@ test("usage chart renders M grid ticks, date labels and keyboard accessible exac
     assert.doesNotMatch(html, />\d+\.\d+M<\/span>/);
     assert.match(html, /16,700,000/);
     assert.match(html, /height:83.5%/);
-    assert.equal((html.match(/type="button"/g) || []).length, 2);
+    assert.equal((html.match(/type="button"/g) || []).length, 3);
+    assert.equal(
+      (html.match(/type="button" class="native-token-bar"/g) || []).length,
+      2,
+    );
+    assert.match(
+      html,
+      /class="usage-peak">峰值 · 2026-10-22 · 16,700,000<\/button>/,
+    );
     assert.match(html, /10-22/);
     assert.match(html, /aria-label="2026-10-23/);
     assert.doesNotMatch(html, /NaN|Infinity/);
@@ -53,7 +61,15 @@ test("usage chart renders M grid ticks, date labels and keyboard accessible exac
         hourly: true,
       }),
     );
-    assert.equal((hourly.match(/type="button"/g) || []).length, 24);
+    assert.equal((hourly.match(/type="button"/g) || []).length, 25);
+    assert.equal(
+      (hourly.match(/type="button" class="native-token-bar"/g) || []).length,
+      24,
+    );
+    assert.match(
+      hourly,
+      /class="usage-peak">峰值 · 14:00 · 4,250,000<\/button>/,
+    );
     assert.match(hourly, /14:00–15:00/);
     assert.match(hourly, /4,250,000/);
     assert.match(hourly, />23:00<\/small>/);

@@ -65,7 +65,7 @@ export function conversationActivities(
           ? translate("执行失败")
           : latest?.last_message
             ? messagePreview(latest.last_message.content)
-            : translate("{0} 个智能体 · 还没有消息", [g.agent_ids.length]),
+            : translate("{0} 个智能体 · 还没有消息", [g.members?.length ?? g.agent_ids.length]),
       at:
         g.last_message?.created_at ||
         latest?.last_message?.created_at ||

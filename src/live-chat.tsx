@@ -1,11 +1,18 @@
+import { Fragment } from "react";
+import { getTheme, subscribeTheme } from "./theme";
+import { quoteText } from "./messenger.ts";
+import { ChatSurface, ComposerMore, ForwardDraft, BubbleClock, MessageOptions, MessageTime } from "./chat-controls";
+import { useResultTimeline, ResultSettings, useResultSources, useResultList } from "./result-feed";
 import {
   OrcaNewChat,
   OrcaRoom,
   matchesOrcaSearch,
   orcaPath,
+  type OrcaTarget,
   orcaTarget,
   useOrcaChat,
 } from "./orca-chat";
+import { GroupBotPanel, type GroupBotView } from "./orca-settings";
 import { OrcaAvatar, OrcaGroupAvatar } from "./orca-identity";
 import { useChatComposer } from "./use-chat-composer.ts";
 import { nativeEvents } from "./native-events";
@@ -53,6 +60,13 @@ import {
 import { GroupSquads, type GroupLinks } from "./group-squads";
 import { AgentAvatar } from "./agent-avatar";
 import { GroupMemberPicker } from "./group-member-picker";
+import {
+  groupMemberKeys,
+  isOrcaMemberKey,
+  memberFromKey,
+  orcaGroupAgents,
+} from "./group-members";
+import type { OrcaBot } from "./orca-chat-model";
 import { chatWorking } from "./chat-working";
 import { WorkStatus } from "./work-status";
 import { AttachmentCard, FilePreview } from "./attachment-preview";
@@ -144,7 +158,7 @@ type TextActions = {
 function inline(text: string, actions: TextActions): ReactNode[] {
   return text
     .split(
-      /(`[^`\n]+`|\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*(?!\*)|\*[^*\n]+\*|\[[^\]\n]+\]\((?:https?:\/\/|mention:\/\/(?:issue|project|agent)\/)[^\s)]+\)|https?:\/\/[^\s<>]+|\b[A-Z][A-Z0-9]{1,12}-[1-9]\d*\b)/g,
+      /(`[^`\n]+`|\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*(?!\*)|\*[^*\n]+\*|\[[^\]\n]+\]\((?:https?:\/\/|mention:\/\/(?:issue|project|agent|orca-bot)\/)[^\s)]+\)|https?:\/\/[^\s<>]+|\b[A-Z][A-Z0-9]{1,12}-[1-9]\d*\b)/g,
     )
     .map((part, i) => {
       if (/^[A-Z][A-Z0-9]{1,12}-[1-9]\d*$/.test(part) && actions.onIssue)
@@ -171,9 +185,15 @@ function inline(text: string, actions: TextActions): ReactNode[] {
       const md = part.match(/^\[([^\]]+)\]\(([^\s)]+)\)$/);
       const link = md?.[2] || (/^https?:\/\//.test(part) ? part : null);
       const mention = link?.match(
-        /^mention:\/\/(issue|project|agent)\/([a-f0-9-]{36})$/i,
+        /^mention:\/\/(issue|project|agent|orca-bot)\/([a-f0-9-]{36})$/i,
       );
       if (mention) {
+        if (mention[1].toLowerCase() === "orca-bot")
+          return (
+            <span className="inline-mention" key={i}>
+              {md?.[1] || "Orca Bot"}
+            </span>
+          );
         const action =
           mention[1] === "issue"
             ? actions.onIssue
@@ -399,12 +419,14 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
     [go],
   );
   const openAgent = useCallback((id: string) => go(`/agents/${id}`), [go]);
-  const [listView, setListView] = useState<"active" | "orca" | "archived">(
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getTheme);
+  const [listView, setListView] = useState<"active" | "orca" | "archived" | "unread">(
     () => (selectedOrca || creatingOrca ? "orca" : "active"),
   );
   useEffect(() => {
     if (selectedOrcaArchived) setListView("archived");
   }, [selectedOrca?.id, selectedOrcaArchived]);
+  const unreadOnly = theme === "whatsapp" && listView === "unread";
   const archived = listView === "archived";
   const orcaOnly = listView === "orca" && orcaChat.available === true;
   const [search, setSearch] = useState(""),
@@ -466,6 +488,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
       `acs-chat-layout:${ctx.user.id}:${workspace.id}`,
     ),
     drawer,
+    theme === "whatsapp",
   );
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [automationsOpen, setAutomationsOpen] = useState(false);
@@ -615,6 +638,11 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
     !!vncAgent &&
     !!desktops.scopes[target]?.visible &&
     (isGroup ? !!group : !!session);
+  const toggleFiles = () => {
+    setDrawer(false);
+    desktops.hide(target);
+    setFilesOpen((v) => !v);
+  };
   const toggleDesktop = () => {
     setFilesOpen(false);
     setDrawer(false);
@@ -636,10 +664,11 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
     [isGroup, group?.lanes, session?.id],
   );
   useEffect(() => {
+    setBotView(undefined);
     if (isGroup) setDrawer(false);
     setResourcesOpen(false);
     setAutomationsOpen(false);
-  }, [isGroup, targetID]);
+  }, [isGroup, targetID, workspace.id]);
   const sourcesKey = sourceSessions.join(",");
   const historyKey = historyCacheKey(
     chatCachePrincipal(ctx.management.client.context),
@@ -732,11 +761,78 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
   };
   const isArchived =
     session?.status === "archived" || group?.status === "archived";
+  const results = useResultList();
+  const timeline = useResultTimeline(
+    ctx,
+    session ? "direct/" + session.id : "",
+  );
+  useResultSources([
+    ...messages
+      .slice(-40)
+      .filter(
+        (m) => m.role === "assistant" && m.chat_session_id === session?.id,
+      )
+      .map((m) => ({
+        room: "direct/" + m.chat_session_id,
+        content: m.content,
+        at: m.created_at,
+        agent: session?.agent_id,
+      })),
+    ...sessions
+      .filter(
+        (s) =>
+          s.status === "active" &&
+          s.last_message?.role === "assistant" &&
+          !groups.some((g) => Object.values(g.lanes).includes(s.id)),
+      )
+      .map((s) => ({
+        room: "direct/" + s.id,
+        content: s.last_message!.content,
+        at: s.last_message!.created_at,
+        agent: s.agent_id,
+      })),
+  ]);
   const activities = orcaOnly
     ? []
-    : conversationActivities(sessions, groups, systemActivities, archived);
+    : conversationActivities(sessions, groups, systemActivities, archived)
+        .map((row) => {
+          const key = row.kind + "/" + row.id;
+          const receipt = results.latest(key);
+          return receipt
+            ? {
+                ...row,
+                summary: results.caption(receipt),
+                at: receipt.at,
+                unread: (row.unread || 0) + results.count(key),
+              }
+            : row;
+        })
+        .filter((row) => {
+          if (unreadOnly && !row.unread) return false;
+          if (!search.trim()) return true;
+          const memberIDs =
+            row.kind === "group"
+              ? groups.find((g) => g.id === row.id)?.agent_ids || []
+              : row.kind === "direct"
+                ? [sessions.find((s) => s.id === row.id)?.agent_id]
+                : [];
+          return `${row.title} ${row.summary} ${memberIDs.map((id) => agents.find((a) => a.id === id)?.name || "").join(" ")}`
+            .toLowerCase()
+            .includes(search.toLowerCase());
+        })
+        .sort(
+          (a, b) =>
+            Number(!!b.pinned) - Number(!!a.pinned) ||
+            Date.parse(b.at) - Date.parse(a.at),
+        );
   const orcaConversations = (orcaChat.catalog?.conversations || []).filter(
-    (row) => Boolean(row.archived) === archived && matchesOrcaSearch(row, search),
+    (row) => {
+      if (Boolean(row.archived) !== archived || !matchesOrcaSearch(row, search)) return false;
+      if (!unreadOnly) return true;
+      const key = row.kind + "/" + row.id;
+      const unread = ctx.orcaUnread.rooms[key];
+      return Boolean(unread?.ids.length || unread?.count || results.count("orca/" + key));
+    },
   );
   const listLoading = orcaOnly ? orcaChat.loading : loading;
   const loadLists = useCallback(async () => {
@@ -1701,12 +1797,34 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
       )
     );
   };
+  const rows = session && !isGroup ? conversationRows(messages, allPending) : [];
+  const rowTime = (row?: (typeof rows)[number]) =>
+    row?.kind === "user" ? row.message.created_at : row?.messages[0]?.created_at;
+  const quoteMessage = (text: string) => {
+    setDraft(quoteText(text, draft));
+    draftRef.current?.focus();
+  };
+  const [botView, setBotView] = useState<GroupBotView>();
+  const selectGroupMember = useRef<(id: string) => boolean>(null);
+  const members = group ? groupMemberKeys(group) : [];
+  const memberBots = group ? orcaGroupAgents(orcaChat.catalog?.bots || [], group.members) : [];
+  const currentBot = botView && memberBots.find(
+    (entry) => entry.orca?.id === botView.id && members.includes(entry.id),
+  );
+  function addressMember(id: string) {
+    if (!selectGroupMember.current?.(id)) return false;
+    if (!panels.desktop) setDrawer(false);
+    return true;
+  }
   const renderSession = (s: ChatSession) => {
     const a = agents.find((a) => a.id === s.agent_id);
+    const result=results.latest("direct/"+s.id), unread=s.unread_count+results.count("direct/"+s.id);
     const working = s.status === "active" && sessionWorking(s.id);
     return (
       <button
         key={s.id}
+        aria-current={!isGroup && targetID===s.id ? "page" : undefined}
+        data-pinned={s.pinned || undefined}
         data-conversation-kind="direct"
         data-conversation-id={s.id}
         className={`conversation ${!isGroup && targetID === s.id ? "active" : ""} ${working ? "is-working" : ""}`}
@@ -1719,7 +1837,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
             {s.title || a?.name || translate("新会话")}
           </strong>
           <span>
-            {s.last_message?.failure_reason
+            {result?results.caption(result):s.last_message?.failure_reason
               ? translate("回复失败")
               : messagePreview(
                   s.last_message?.content || translate("还没有消息"),
@@ -1727,9 +1845,9 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
           </span>
         </div>
         <div className="row-meta">
-          <small>{dateLabel(s.last_message?.created_at || s.updated_at)}</small>
+          <small>{dateLabel(result?.at||s.last_message?.created_at || s.updated_at)}</small>
           {working && <WorkStatus />}
-          {s.unread_count > 0 && <b className="count">{s.unread_count}</b>}
+          {unread > 0 && <b className="count" aria-label={translate("未读消息") + " " + unread}>{unread > 99 ? "99+" : unread}</b>}
         </div>
       </button>
     );
@@ -1744,8 +1862,18 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
           style={panels.desktop ? { width: panels.sizes.sidebar } : undefined}
         >
           <div className="sidebar-heading">
+            {theme === "qq" && (
+              <button className="qq-profile" aria-label={translate("我")} onClick={() => go("/me")}>
+                <Avatar name={ctx.user.name} size="small" />
+              </button>
+            )}
             <h1>{translate("聊天")}</h1>
             <small className="workspace-caption">{workspace.name}</small>
+            <IconButton
+              icon="plus"
+              title={translate("新建会话")}
+              onClick={() => setDialog("new")}
+            />
           </div>
           <div className="search-row">
             <SearchBox
@@ -1753,21 +1881,26 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
               onChange={setSearch}
               placeholder={translate("搜索会话名称、已加载摘要…")}
             />
-            <IconButton
-              icon="plus"
-              title={translate("新建会话")}
-              onClick={() => setDialog("new")}
-            />
           </div>
           <div className="chat-list-tabs">
             <button
               type="button"
-              className={!archived && !orcaOnly ? "active" : ""}
-              aria-pressed={!archived && !orcaOnly}
+              className={!archived && !orcaOnly && !unreadOnly ? "active" : ""}
+              aria-pressed={!archived && !orcaOnly && !unreadOnly}
               onClick={() => setListView("active")}
             >
               {translate("会话")}
             </button>
+            {theme === "whatsapp" && (
+              <button
+                type="button"
+                className={unreadOnly ? "active" : ""}
+                aria-pressed={unreadOnly}
+                onClick={() => setListView("unread")}
+              >
+                {translate("未读")}
+              </button>
+            )}
             {orcaChat.available && (
               <button
                 type="button"
@@ -1789,13 +1922,6 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
             >
               {translate("已归档")}
             </button>
-            {orcaChat.available && (
-              <IconButton
-                icon="plus"
-                title={translate("新建 Orca 会话")}
-                onClick={() => go("/chat/orca/new")}
-              />
-            )}
             <IconButton
               icon="refresh"
               title={translate("刷新会话")}
@@ -1815,17 +1941,6 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
               </p>
             )}
             {activities
-              .filter((row) => {
-                const memberIDs =
-                  row.kind === "group"
-                    ? groups.find((g) => g.id === row.id)?.agent_ids || []
-                    : row.kind === "direct"
-                      ? [sessions.find((s) => s.id === row.id)?.agent_id]
-                      : [];
-                return `${row.title} ${row.summary} ${memberIDs.map((id) => agents.find((a) => a.id === id)?.name || "").join(" ")}`
-                  .toLowerCase()
-                  .includes(search.toLowerCase());
-              })
               .map((row) => {
                 if (row.kind === "direct")
                   return renderSession(sessions.find((s) => s.id === row.id)!);
@@ -1844,6 +1959,8 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                   <button
                     key={`${row.kind}:${row.id}`}
                     className={`conversation ${selected ? "active" : ""} ${working ? "is-working" : ""}`}
+                    aria-current={selected ? "page" : undefined}
+                    data-pinned={row.pinned || undefined}
                     data-conversation-kind={row.kind}
                     data-conversation-id={row.id}
                     onClick={() =>
@@ -1881,7 +1998,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                       {working && <WorkStatus />}
                       {!!row.unread && (
                         <b className="count" title={translate("未读消息")}>
-                          {row.unread}
+                          {row.unread > 99 ? "99+" : row.unread}
                         </b>
                       )}
                       {!!row.badge && (
@@ -1899,11 +2016,15 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
               })}
             {orcaConversations.map((row) => {
               const unread = ctx.orcaUnread.rooms[row.kind + "/" + row.id];
-              const hasUnread = Boolean(unread?.ids.length);
+              const taskUnread = results.count("orca/" + row.kind + "/" + row.id);
+              const count = (unread?.count || 0) + taskUnread;
+              const unreadLabel = count > 99 ? "99+" : count || "";
+              const hasUnread = Boolean(unread?.ids.length || count);
               return (
                 <button
                   key={`${row.kind}:${row.id}`}
                   className={`conversation ${selectedOrca?.kind === row.kind && selectedOrca?.id === row.id ? "active" : ""} ${row.active ? "is-working" : ""}`}
+                  aria-current={selectedOrca?.kind===row.kind && selectedOrca?.id===row.id ? "page" : undefined}
                   data-conversation-kind={`orca-${row.kind}`}
                   data-conversation-id={row.id}
                   onClick={() => go(orcaPath(row))}
@@ -1925,13 +2046,13 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                   {(row.active || hasUnread) && (
                     <div className="row-meta">
                       {row.active && <WorkStatus />}
-                      {hasUnread && unread && (
+                      {hasUnread && (
                         <span
-                          className={unread.count === null ? "orca-unread-dot" : "count orca-unread-count"}
+                          className={unread?.count == null && !taskUnread ? "orca-unread-dot" : "count orca-unread-count"}
                           role="img"
-                          aria-label={translate("未读消息") + (unread.count === null ? "" : " " + unread.count)}
+                          aria-label={translate("未读消息") + " " + unreadLabel}
                         >
-                          {unread.count === null ? null : unread.count > 99 ? "99+" : unread.count}
+                          {unreadLabel}
                         </span>
                       )}
                     </div>
@@ -1968,16 +2089,35 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
               !orcaChat.loading &&
               !orcaConversations.length && (
                 <p className="list-empty">
-                  {archived
-                    ? translate("没有已归档会话")
-                    : translate("还没有会话，点击 + 开始")}
+                  {search.trim()
+                    ? translate("没有匹配的结果")
+                    : unreadOnly
+                      ? translate("没有未读消息")
+                      : archived
+                        ? translate("没有已归档会话")
+                        : translate("还没有会话，点击 + 开始")}
                 </p>
               )}
           </div>
         </aside>
       )}
       {!system && panels.handle("sidebar", translate("会话列表宽度"))}
-      <main id="main-content">
+      <ChatSurface
+        key={JSON.stringify([ctx.user.id, workspace.id, ctx.management.client.context.generation])}
+        path={path.split("?")[0]}
+        go={go}
+        notify={notify}
+        targets={() => [
+          ...conversationActivities(sessions, groups, [], false)
+            .filter(row => row.kind === "direct" || row.kind === "group")
+            .map(row => ({
+              path: "/chat/" + (row.kind === "group" ? "groups" : "direct") + "/" + row.id,
+              title: (row.kind === "group" ? translate("群聊") : translate("私聊")) + " · " + (row.title || agents.find(a => a.id === sessions.find(session => session.id === row.id)?.agent_id)?.name || translate("新会话")),
+            })),
+          ...(orcaChat.catalog?.conversations || []).filter(row => !row.archived)
+            .map(row => ({ path: orcaPath(row), title: "Orca · " + row.title })),
+        ]}
+      >
         {creatingOrca || selectedOrca ? (
           orcaChat.accessError ? (
             <Empty
@@ -2108,6 +2248,26 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
               } as import("react").CSSProperties
             }
           >
+            {isGroup && group && currentBot?.orca && (
+              <GroupBotPanel
+                key={group.id + ":" + currentBot.id}
+                groupContext={{ kind: "mixed", id: group.id }}
+                bot={currentBot.orca}
+                workspace={workspace.id}
+                edit={botView?.edit}
+                quick={botView?.quick}
+                onSelect={isArchived ? undefined : () => addressMember(currentBot.id)}
+                onOpen={async (botId) => {
+                  const room = await api<OrcaTarget>(
+                    "/app/orca/bot", workspace.id, jsonBody({ botId }),
+                  );
+                  orcaChat.refresh();
+                  go(orcaPath(room));
+                }}
+                onSaved={orcaChat.refresh}
+                onClose={() => setBotView(undefined)}
+              />
+            )}
             {isGroup && group ? (
               <IssueGroupRoom
                 key={`${ctx.user.id}:${workspace.id}:${group.id}`}
@@ -2115,6 +2275,10 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                 taskLogs={logs}
                 historyCache={groupHistoryCache}
                 group={group}
+                selectMember={selectGroupMember}
+                onBotProfile={(id) => setBotView({ id })}
+                onQuoteSettings={(id, quick) => setBotView({ id, edit: true, quick })}
+                orcaBots={orcaChat.catalog?.bots}
                 onSettings={() => setDialog("manage-group")}
                 onResources={() => setResourcesOpen(true)}
                 onAutomations={() => setAutomationsOpen(true)}
@@ -2124,11 +2288,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                   setDrawer((v) => !v);
                 }}
                 onDesktop={toggleDesktop}
-                onFiles={() => {
-                  setDrawer(false);
-                  desktops.hide(target);
-                  setFilesOpen((v) => !v);
-                }}
+                onFiles={toggleFiles}
                 desktopAvailable={vncMembers.length > 0}
                 infoOpen={drawer}
                 composerHandle={panels.handle(
@@ -2144,13 +2304,6 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                     onIssue={setIssueID}
                     onProject={openProject}
                     onAgent={openAgent}
-                  />
-                )}
-                renderAttachment={(file) => (
-                  <AttachmentCard
-                    file={file}
-                    ctx={ctx}
-                    onOpen={setFilePreview}
                   />
                 )}
               />
@@ -2188,7 +2341,9 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                   )}
                   <div>
                     <h2>
-                      <span className="chat-heading-label">{title}</span>
+                      <span className="chat-heading-label" title={title}>
+                        {title}
+                      </span>
                       {sessionWorking(targetID) && <WorkStatus />}
                       {!isGroup && !sessionWorking(targetID) && (
                         <span
@@ -2276,11 +2431,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         className="files-open-button"
                         icon="folder"
                         title={translate("浏览运行时文件")}
-                        onClick={() => {
-                          setDrawer(false);
-                          desktops.hide(target);
-                          setFilesOpen((v) => !v);
-                        }}
+                        onClick={toggleFiles}
                       />
                     )}
                     {!isGroup && agent && (
@@ -2310,6 +2461,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                       {isGroup ? translate("群设置") : undefined}
                     </Button>
                   </div>
+                  {session && <ResultSettings key={session.id} ctx={ctx} room={"direct/" + session.id} />}
                 </header>
                 {!ctx.connected && (
                   <div className="connection-banner" role="status">
@@ -2354,6 +2506,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                   scrollRef={scrollRef}
                   following={autoScroll}
                   bottomThreshold={100}
+                  messageIds={rows.map(row => row.key)}
                   points={messages
                     .filter((m) => m.role === "user")
                     .map((m) => ({
@@ -2419,110 +2572,123 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         </p>
                       </div>
                     ) : null}
-                    {conversationRows(messages, allPending).map((row) => {
+                    {timeline(rows, rowTime, (row, index) => {
+                      const time = <MessageTime at={rowTime(row)} previous={rowTime(rows[index - 1])} />;
                       if (row.kind === "user") {
                         const m = row.message;
                         const visible = visibleGroupMessage(m.content, group);
                         const snapshot = isGroup ? visible.context : null;
                         return (
-                          <div
-                            className="message mine"
-                            key={row.key}
-                            data-message-id={m.id}
-                          >
-                            <Avatar
-                              color="slate"
-                              size="small"
-                              name={ctx.user.name}
-                            />
-                            <div className="message-body">
-                              <div className="message-author">
-                                {translate("我")}
-                                <time>{dateLabel(m.created_at, true)}</time>
-                              </div>
-                              <div
-                                className={`bubble ${m.failure_reason ? "failed-bubble" : ""}`}
-                              >
-                                {snapshot && (
-                                  <details className="message-group-context">
-                                    <summary>
-                                      {translate("发送时上下文 ·")}
-                                      {snapshot.members.length}{" "}
-                                      {translate("个智能体 ·")}
-                                      {snapshot.projects.length}{" "}
-                                      {translate("个项目")}
-                                    </summary>
-                                    <p>
-                                      {translate("发给：")}
-                                      {snapshot.members.find(
-                                        (a) => a.id === snapshot.recipient,
-                                      )?.name || snapshot.recipient}
-                                      <br />
-                                      {translate("本次项目：")}
-                                      {snapshot.projects.find(
-                                        (p) => p.id === snapshot.active_project,
-                                      )?.title || translate("工作区上下文")}
-                                    </p>
-                                  </details>
-                                )}
-                                <InlineAttachmentMessage
+                          <Fragment key={row.key}>
+                            {time}
+                            <div
+                              className="message mine"
+                              data-message-id={m.id}
+                            >
+                              <Avatar
+                                color="slate"
+                                size="small"
+                                name={ctx.user.name}
+                              />
+                              <div className="message-body">
+                                <MessageOptions
                                   text={visible.text}
-                                  files={m.attachments}
-                                  renderText={(text) => (
-                                    <MessageText
-                                      text={text}
-                                      onIssue={setIssueID}
-                                      onProject={openProject}
-                                      onAgent={openAgent}
-                                    />
-                                  )}
-                                  renderAttachment={(f) => (
-                                    <AttachmentCard
-                                      file={f}
-                                      ctx={ctx}
-                                      onOpen={setFilePreview}
-                                    />
-                                  )}
+                                  quote={
+                                    visible.text.trim() && session?.status === "active" && !composer.attempt
+                                      ? () => quoteMessage(visible.text)
+                                      : undefined
+                                  }
                                 />
-                                {!!issueReferences(visible.text).length && (
-                                  <RelatedIssues
-                                    ids={issueReferences(visible.text)}
-                                    ctx={ctx}
-                                    onIssue={setIssueID}
-                                    onLogs={(id) => {
-                                      setLogTask(id);
-                                      setLogSession(m.chat_session_id);
-                                    }}
+                                <div className="message-author">
+                                  {translate("我")}
+                                  <time>{dateLabel(m.created_at, true)}</time>
+                                </div>
+                                <div
+                                  className={`bubble ${m.failure_reason ? "failed-bubble" : ""}`}
+                                >
+                                  {snapshot && (
+                                    <details className="message-group-context">
+                                      <summary>
+                                        {translate("发送时上下文 ·")}
+                                        {snapshot.members.length}{" "}
+                                        {translate("个智能体 ·")}
+                                        {snapshot.projects.length}{" "}
+                                        {translate("个项目")}
+                                      </summary>
+                                      <p>
+                                        {translate("发给：")}
+                                        {snapshot.members.find(
+                                          (a) => a.id === snapshot.recipient,
+                                        )?.name || snapshot.recipient}
+                                        <br />
+                                        {translate("本次项目：")}
+                                        {snapshot.projects.find(
+                                          (p) => p.id === snapshot.active_project,
+                                        )?.title || translate("工作区上下文")}
+                                      </p>
+                                    </details>
+                                  )}
+                                  <InlineAttachmentMessage
+                                    text={visible.text}
+                                    files={m.attachments}
+                                    renderText={(text) => (
+                                      <MessageText
+                                        text={text}
+                                        onIssue={setIssueID}
+                                        onProject={openProject}
+                                        onAgent={openAgent}
+                                      />
+                                    )}
+                                    renderAttachment={(f) => (
+                                      <AttachmentCard
+                                        file={f}
+                                        ctx={ctx}
+                                        onOpen={setFilePreview}
+                                      />
+                                    )}
                                   />
-                                )}
-                                {m.failure_reason && (
-                                  <p className="inline-error">
-                                    {m.failure_reason}
-                                  </p>
-                                )}
-                                {m.attachments
-                                  ?.filter(
-                                    (f) =>
-                                      !f.content_type.startsWith("image/") ||
-                                      !inlineImageIDs(visible.text).has(f.id),
-                                  )
-                                  .map((f) => (
-                                    <AttachmentCard
-                                      key={f.id}
-                                      file={f}
+                                  {!!issueReferences(visible.text).length && (
+                                    <RelatedIssues
+                                      ids={issueReferences(visible.text)}
                                       ctx={ctx}
-                                      onOpen={setFilePreview}
+                                      onIssue={setIssueID}
+                                      onLogs={(id) => {
+                                        setLogTask(id);
+                                        setLogSession(m.chat_session_id);
+                                      }}
                                     />
-                                  ))}
+                                  )}
+                                  {m.failure_reason && (
+                                    <p className="inline-error">
+                                      {m.failure_reason}
+                                    </p>
+                                  )}
+                                  {m.attachments
+                                    ?.filter(
+                                      (f) =>
+                                        !f.content_type.startsWith("image/") ||
+                                        !inlineImageIDs(visible.text).has(f.id),
+                                    )
+                                    .map((f) => (
+                                      <AttachmentCard
+                                        key={f.id}
+                                        file={f}
+                                        ctx={ctx}
+                                        onOpen={setFilePreview}
+                                      />
+                                    ))}
+                                  <BubbleClock at={m.created_at} />
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          </Fragment>
                         );
                       }
                       const owner = sessions.find((s) => s.id === row.session);
                       const author =
                         agents.find((a) => a.id === owner?.agent_id) || agent;
                       const latest = row.messages.at(-1);
+                      const replyText = row.messages.map(m => m.content).join("\n\n");
                       const attached = [
                         ...new Map(
                           row.messages
@@ -2531,108 +2697,93 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         ).values(),
                       ];
                       return (
-                        <div
-                          className="message assistant"
-                          key={row.key}
-                          data-reply-key={row.key}
-                          data-message-id={latest?.id}
-                        >
-                          <AgentAvatar agent={author} size="small" />
-                          <div className="message-body">
-                            <div className="message-author">
-                              {author?.name || translate("智能体")}{" "}
-                              {latest && (
-                                <time>
-                                  {dateLabel(latest.created_at, true)}
-                                </time>
-                              )}
-                            </div>
-                            <NativeChatReply
-                              ctx={ctx}
-                              task={row.task}
-                              agent={author?.id}
-                              messages={row.messages}
-                              liveRows={row.task ? logs[row.task] : undefined}
-                              pending={row.pending}
-                              renderText={(text) => (
-                                <div className="bubble">
-                                  <MessageText
-                                    text={text}
-                                    onIssue={setIssueID}
-                                    onProject={openProject}
-                                    onAgent={openAgent}
-                                  />
-                                  {!!issueReferences(text).length && (
-                                    <RelatedIssues
-                                      ids={issueReferences(text)}
-                                      ctx={ctx}
+                        <Fragment key={row.key}>
+                          {time}
+                          <div
+                            className="message assistant"
+                            data-reply-key={row.key}
+                            data-message-id={latest?.id}
+                          >
+                            <AgentAvatar agent={author} size="small" />
+                            <div className="message-body">
+                              <MessageOptions
+                                text={replyText}
+                                quote={
+                                  replyText.trim() && session?.status === "active" && !composer.attempt
+                                    ? () => quoteMessage(replyText)
+                                    : undefined
+                                }
+                              />
+                              <div className="message-author">
+                                {author?.name || translate("智能体")}{" "}
+                                {latest && (
+                                  <time>
+                                    {dateLabel(latest.created_at, true)}
+                                  </time>
+                                )}
+                              </div>
+                              <NativeChatReply
+                                ctx={ctx}
+                                task={row.task}
+                                agent={author?.id}
+                                messages={row.messages}
+                                liveRows={row.task ? logs[row.task] : undefined}
+                                pending={row.pending}
+                                renderText={(text) => (
+                                  <div className="bubble">
+                                    <MessageText
+                                      text={text}
                                       onIssue={setIssueID}
-                                      onLogs={(id) => {
-                                        setLogTask(id);
-                                        setLogSession(row.session);
-                                      }}
+                                      onProject={openProject}
+                                      onAgent={openAgent}
                                     />
-                                  )}
+                                    {!!issueReferences(text).length && (
+                                      <RelatedIssues
+                                        ids={issueReferences(text)}
+                                        ctx={ctx}
+                                        onIssue={setIssueID}
+                                        onLogs={(id) => {
+                                          setLogTask(id);
+                                          setLogSession(row.session);
+                                        }}
+                                      />
+                                    )}
+                                    <BubbleClock at={latest?.created_at} />
+                                  </div>
+                                )}
+                              />
+                              {latest?.failure_reason && (
+                                <p className="inline-error">
+                                  {translate("回复未完成：")}
+                                  {latest.failure_reason}
+                                </p>
+                              )}
+                              {attached.map((f) => (
+                                <AttachmentCard
+                                  key={f.id}
+                                  file={f}
+                                  ctx={ctx}
+                                  onOpen={setFilePreview}
+                                />
+                              ))}
+                              {!!latest?.quick_actions?.length && (
+                                <div className="quick-actions">
+                                  {latest.quick_actions.map((a, i) => (
+                                    <Button
+                                      key={a.id || i}
+                                      onClick={() => {
+                                        setDraft(a.prompt);
+                                        draftRef.current?.focus();
+                                      }}
+                                    >
+                                      {a.label}
+                                    </Button>
+                                  ))}
                                 </div>
                               )}
-                            />
-                            {latest?.failure_reason && (
-                              <p className="inline-error">
-                                {translate("回复未完成：")}
-                                {latest.failure_reason}
-                              </p>
-                            )}
-                            {attached.map((f) => (
-                              <AttachmentCard
-                                key={f.id}
-                                file={f}
-                                ctx={ctx}
-                                onOpen={setFilePreview}
-                              />
-                            ))}
-                            {latest && (
-                              <div className="message-actions">
-                                <button
-                                  onClick={() =>
-                                    void copyText(
-                                      row.messages
-                                        .map((m) => m.content)
-                                        .join("\n\n"),
-                                    )
-                                      .then(() =>
-                                        notify(translate("已复制消息")),
-                                      )
-                                      .catch(() =>
-                                        notify(
-                                          translate(
-                                            "复制失败，请手动选择文本。",
-                                          ),
-                                        ),
-                                      )
-                                  }
-                                >
-                                  <Icon name="copy" size={13} />
-                                  {translate("复制")}
-                                </button>
-                              </div>
-                            )}
-                            {!!latest?.quick_actions?.length && (
-                              <div className="quick-actions">
-                                {latest.quick_actions.map((a, i) => (
-                                  <Button
-                                    key={a.id || i}
-                                    onClick={() => {
-                                      setDraft(a.prompt);
-                                      draftRef.current?.focus();
-                                    }}
-                                  >
-                                    {a.label}
-                                  </Button>
-                                ))}
-                              </div>
-                            )}
+                            </div>
                           </div>
-                        </div>
+                        </Fragment>
                       );
                     })}
                     <div ref={endRef} />
@@ -2640,6 +2791,10 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                 </ChatHistoryFrame>
                 {panels.handle("composer", translate("私聊输入区高度"))}
                 <div className="composer-wrap">
+                  {!composer.attempt && <ForwardDraft append={text => {
+                    setDraft(draft ? draft + "\n" + text : text);
+                    draftRef.current?.focus();
+                  }} />}
                   {allPending.map(([id, p]) => (
                     <div className="composer-reply-controls" key={p.task_id}>
                       {!messages.some(
@@ -3012,22 +3167,36 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                             onClick={() => setDialog("mention")}
                           />
                         )}
-                        <IconButton
-                          icon="paperclip"
-                          title={translate("添加附件")}
-                          disabled={!!composer.attempt}
-                          onClick={() => uploadRef.current?.click()}
-                        />
-                        <IconButton
-                          icon="plus"
-                          title={translate("查看项目上下文")}
-                          onClick={() => setDrawer(true)}
-                        />
+                        <ComposerMore input={uploadRef} disabled={!!composer.attempt}>
+                          <button type="button" onClick={() => setDrawer(true)}>
+                            <Icon name="folder" />{translate("查看项目上下文")}
+                          </button>
+                        </ComposerMore>
                       </div>
                       <GroupRichEditor
                         key={target}
                         ref={draftRef}
                         value={draft}
+                        inputHistory={
+                          validatedScope === historyKey &&
+                          session?.creator_id === ctx.user.id &&
+                          !composer.attempt &&
+                          !uploading.length
+                            ? {
+                                scope: sendKey,
+                                read: () =>
+                                  messages
+                                    .filter(
+                                      (m) =>
+                                        m.chat_session_id === targetID &&
+                                        m.role === "user" &&
+                                        (!m.message_kind ||
+                                          m.message_kind === "message"),
+                                    )
+                                    .map((m) => m.content),
+                              }
+                            : undefined
+                        }
                         completionContext={
                           !isArchived && validatedScope === historyKey
                             ? {
@@ -3072,10 +3241,10 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         placeholder={
                           allPending.length
                             ? translate("继续输入，消息将进入队列…")
-                            : translate("发送消息，Shift + Enter 换行…")
+                            : translate("输入消息…")
                         }
                       />
-                      <div className="direct-composer-footer">
+                      <div className="direct-composer-footer" data-empty={!draft.trim() && !currentFiles.length && !sending}>
                         <span>
                           {translate("Enter 发送 · Shift + Enter 换行")}
                         </span>
@@ -3097,7 +3266,9 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                           }
                           onClick={() => void send()}
                         >
-                          {translate("发送")}
+                          {allPending.length
+                            ? translate("排队")
+                            : translate("发送")}
                         </Button>
                       </div>
                       <input
@@ -3158,6 +3329,20 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                 </div>
                 {isGroup ? (
                   <>
+                    <nav className="group-jumps" aria-label={translate("群设置")}>
+                      {[
+                        ["group-roster", translate("成员")],
+                        ["group-projects", translate("项目")],
+                        ["group-subscriptions", translate("自动化")],
+                        ["group-materials", translate("资源")],
+                      ].map(([section, label]) => (
+                        <button key={section} onClick={() => {
+                          const target = document.getElementById(section);
+                          target?.scrollIntoView({ block: "start" });
+                          target?.focus({ preventScroll: true });
+                        }}>{label}</button>
+                      ))}
+                    </nav>
                     <section className="drawer-section group-overview">
                       <h3>
                         {translate("群资料")}{" "}
@@ -3185,10 +3370,10 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                             )}
                       </small>
                     </section>
-                    <section className="drawer-section">
+                    <section className="drawer-section" id="group-roster" tabIndex={-1}>
                       <h3>
                         {translate("智能体（")}
-                        {group?.agent_ids.length}）
+                        {members.length}）
                         <button
                           className="blue-text"
                           onClick={() => setDialog("manage-group")}
@@ -3196,35 +3381,47 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                           {translate("＋ 添加")}
                         </button>
                       </h3>
-                      {group?.agent_ids.map((id) => {
-                        const a = agents.find((a) => a.id === id);
-                        return (
+                      {members.map((id) => {
+                        const bot = memberBots.find(b => b.id === id);
+                        const a = bot || agents.find(a => a.id === id);
+                        const memberButton = (
                           <button
                             className="drawer-member"
+                            title={a?.name}
                             key={id}
                             disabled={
-                              isArchived ||
+                              isArchived || bot?.unavailable ||
                               currentFiles.length > 0 ||
                               uploading.includes(target)
                             }
-                            onClick={() => {
-                              setRecipient(id);
-                              draftRef.current?.focus();
-                            }}
+                            onClick={() => addressMember(id)}
                           >
-                            <AgentAvatar agent={a} size="small" />
+                            {bot ? (
+                              <OrcaAvatar name={bot.name} bot={bot.orca} workspace={workspace.id} />
+                            ) : <AgentAvatar agent={a} size="small" />}
                             <span>
                               <strong>
                                 {a?.name || translate("不可访问的成员")}{" "}
-                                {group.captain_id === id && (
+                                {group?.captain_id === id && (
                                   <Badge>{translate("队长")}</Badge>
                                 )}
                               </strong>
-                              <small>{a?.description}</small>
+                              <small>{bot?.orca ? ["Orca Bot", bot.orca.agent].filter(Boolean).join(" · ") : a?.description}</small>
                             </span>
                             <Icon name="right" size={16} />
                           </button>
                         );
+                        const entry = bot?.orca;
+                        return entry ? (
+                          <div key={id} className="orca-roster-entry">
+                            {memberButton}
+                            <IconButton
+                              icon={entry.settingsKey ? "settings" : "info"}
+                              title={translate(entry.settingsKey ? "设置 {0}" : "查看 {0} 的资料", [entry.name])}
+                              onClick={() => setBotView({ id: entry.id, edit: !!entry.settingsKey })}
+                            />
+                          </div>
+                        ) : memberButton;
                       })}
                     </section>
                     <section className="drawer-section">
@@ -3249,7 +3446,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         <p>{translate("尚未关联小队")}</p>
                       )}
                     </section>
-                    <section className="drawer-section">
+                    <section className="drawer-section" id="group-projects" tabIndex={-1}>
                       <h3>
                         {translate("关联项目（")}
                         {group?.project_ids.length}）
@@ -3285,7 +3482,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         <p>{translate("尚未关联项目")}</p>
                       )}
                     </section>
-                    <section className="drawer-section">
+                    <section className="drawer-section" id="group-subscriptions" tabIndex={-1}>
                       <h3>{translate("群自动化")}</h3>
                       {group && (
                         <GroupAutomationSummary
@@ -3295,7 +3492,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
                         />
                       )}
                     </section>
-                    <section className="drawer-section">
+                    <section className="drawer-section" id="group-materials" tabIndex={-1}>
                       <h3>{translate("群资源与项目资料")}</h3>
                       {group && (
                         <GroupResourceSummary
@@ -3419,7 +3616,7 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
             )}
           </div>
         )}
-      </main>
+      </ChatSurface>
       {automationsOpen && group && (
         <GroupAutomationsDialog
           ctx={ctx}
@@ -3444,8 +3641,14 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
           kind={dialog}
           ctx={ctx}
           group={dialog === "manage-group" ? group : undefined}
+          orcaBots={orcaChat.catalog?.bots}
+          orcaGroupCreation={orcaChat.catalog?.groupCreation}
           onClose={() => setDialog(null)}
           onGroup={() => setDialog("group")}
+          onOrca={orcaChat.available ? () => {
+            setDialog(null);
+            go("/chat/orca/new");
+          } : undefined}
           onCreated={async (type, id, record) => {
             listReads.current.invalidate();
             if (record) {
@@ -3473,6 +3676,30 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
       {dialog === "menu" && (
         <Modal title={translate("会话操作")} onClose={() => setDialog(null)}>
           <div className="action-list">
+            <div className="mobile-session-tools">
+              <strong>{title}</strong>
+              <Button
+                icon="folder"
+                onClick={() => {
+                  setDialog(null);
+                  toggleFiles();
+                }}
+              >
+                {translate("浏览运行时文件")}
+              </Button>
+              {(isGroup || agent) && (
+                <Button
+                  icon="runtime"
+                  disabled={!vncAgent}
+                  onClick={() => {
+                    setDialog(null);
+                    toggleDesktop();
+                  }}
+                >
+                  {translate("远程桌面")}
+                </Button>
+              )}
+            </div>
             <Button
               icon="edit"
               onClick={() => setDialog(isGroup ? "manage-group" : "rename")}
@@ -3768,6 +3995,8 @@ export function LiveChat({ ctx, path }: { ctx: AppContext; path: string }) {
         <FilePreview
           renderMarkdown={(text) => <MessageText text={text} />}
           file={filePreview}
+          gallery={messages.flatMap(m => m.attachments || [])}
+          onNavigate={setFilePreview}
           ctx={ctx}
           onClose={() => setFilePreview(null)}
         />
@@ -4028,15 +4257,21 @@ function ChatCreateDialog({
   kind,
   ctx,
   group,
+  orcaBots = [],
+  orcaGroupCreation,
   onClose,
   onGroup,
+  onOrca,
   onCreated,
 }: {
   kind: Dialog;
   ctx: AppContext;
   group?: Group;
+  orcaBots?: OrcaBot[];
+  orcaGroupCreation?: boolean;
   onClose: () => void;
   onGroup: () => void;
+  onOrca?: () => void;
   onCreated: (
     type: "session" | "group",
     id: string,
@@ -4045,7 +4280,9 @@ function ChatCreateDialog({
 }) {
   const groupMode = kind === "group" || kind === "manage-group";
   const [search, setSearch] = useState(""),
-    [selected, setSelected] = useState<string[]>(group?.agent_ids || []),
+    [selected, setSelected] = useState<string[]>(
+      group ? groupMemberKeys(group) : [],
+    ),
     [captain, setCaptain] = useState(group?.captain_id || ""),
     [projectIDs, setProjectIDs] = useState<string[]>(group?.project_ids || []),
     [title, setTitle] = useState(group?.title || "");
@@ -4066,6 +4303,9 @@ function ChatCreateDialog({
     group?.project_squads || {},
   );
   const [mobileMembers, setMobileMembers] = useState(false);
+  const selectOrca = group ? group.orca_members_enabled : orcaGroupCreation;
+  const canSelectOrca = !!selectOrca && orcaBots.length > 0;
+  const selectedMultica = selected.filter((id) => !isOrcaMemberKey(id));
   const [pendingLinks, setPendingLinks] = useState<{
     links: GroupLinks;
     projects: string[];
@@ -4078,7 +4318,10 @@ function ChatCreateDialog({
     }
   }, [pendingLinks]);
   function applyLinks(links: GroupLinks, projects: string[]) {
-    setSelected(links.agent_ids);
+    setSelected((current) => [
+      ...links.agent_ids,
+      ...current.filter(isOrcaMemberKey),
+    ]);
     setSquadIDs(links.squad_ids);
     setProjectIDs(projects);
     setProjectSquads(links.project_squads);
@@ -4095,7 +4338,7 @@ function ChatCreateDialog({
         jsonBody({
           project_ids: nextProjects,
           squad_ids: nextSquads,
-          agent_ids: selected,
+          agent_ids: selectedMultica,
         }),
       );
       if (links.agent_ids.some((id) => !selected.includes(id)))
@@ -4121,7 +4364,7 @@ function ChatCreateDialog({
       setTitle(latest.title);
       setDescription(latest.description || "");
       setShareHistory(latest.share_history !== false);
-      setSelected(latest.agent_ids);
+      setSelected(groupMemberKeys(latest));
       setCaptain(latest.captain_id);
       setProjectIDs(latest.project_ids);
       setSquadIDs(latest.squad_ids || []);
@@ -4153,7 +4396,7 @@ function ChatCreateDialog({
             jsonBody({
               project_ids: projectIDs,
               squad_ids: squadIDs,
-              agent_ids: selected,
+              agent_ids: selectedMultica,
             }),
           );
           if (links.agent_ids.some((id) => !selected.includes(id))) {
@@ -4170,7 +4413,10 @@ function ChatCreateDialog({
               description,
               share_history: shareHistory,
               ...(group ? { expected_revision: baseRevision } : {}),
-              agent_ids: selected,
+              agent_ids: selectedMultica,
+              ...(group?.members || selected.some(isOrcaMemberKey)
+                ? { members: selected.map(memberFromKey) }
+                : {}),
               captain_id: captain,
               project_ids: projectIDs,
               squad_ids: squadIDs,
@@ -4254,7 +4500,11 @@ function ChatCreateDialog({
             </label>
           </section>
           <GroupMemberPicker
-            agents={ctx.agents}
+            agents={[
+              ...ctx.agents,
+              ...orcaGroupAgents(canSelectOrca ? orcaBots : [], group?.members),
+            ]}
+            workspace={ctx.workspace.id}
             selection={{ agentIDs: selected, captainID: captain }}
             busy={busy || !!pendingLinks}
             mobileOpen={mobileMembers}
@@ -4264,6 +4514,13 @@ function ChatCreateDialog({
               setCaptain(next.captainID);
             }}
           />
+          {canSelectOrca && (
+            <p>
+              {translate(
+                "Orca Bot 的最终署名回复将归档到本群 Multica Issue，有该 Issue 查看权限的成员均可见。",
+              )}
+            </p>
+          )}
           <details className="group-settings-links">
             <summary>
               {translate("关联小队与项目")}{" "}
@@ -4523,38 +4780,12 @@ function ChatCreateDialog({
         <Button icon="users" onClick={onGroup}>
           {translate("创建协作群")}
         </Button>
-        <small>{translate("或选择一个智能体开始私聊")}</small>
+        {onOrca && <Button icon="bot" onClick={onOrca}>{translate("新建 Orca 会话")}</Button>}
+        <small>{translate("普通消息由队长接收；@ 成员可指定本条回复。")}</small>
       </div>
-      <SearchBox
-        value={search}
-        onChange={setSearch}
-        placeholder={translate("搜索智能体…")}
-      />
-      <div className="agent-picker">
-        {available.map((a) => (
-          <button
-            className="picker-row"
-            key={a.id}
-            disabled={busy}
-            onClick={() => void create(a)}
-          >
-            <AgentAvatar agent={a} />
-            <span>
-              <strong>{a.name}</strong>
-              <small>{a.description || translate("开始新的对话")}</small>
-            </span>
-            <Badge tone={a.status === "working" ? "blue" : "green"}>
-              {statusText[a.status] || a.status}
-            </Badge>
-            <Icon name="right" />
-          </button>
-        ))}
-        {!available.length && (
-          <p className="list-empty">
-            {translate("没有可用的智能体，请到智能体页面查看。")}
-          </p>
-        )}
-      </div>
+      <h3 className="new-direct-heading">
+        {translate("选择智能体即开始私聊")}
+      </h3>
       <label className="field-label">
         {translate("项目上下文（可选）")}
         <select
@@ -4571,6 +4802,36 @@ function ChatCreateDialog({
           ))}
         </select>
       </label>
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        placeholder={translate("搜索智能体…")}
+      />
+      <div className="agent-picker">
+        {available.map((a) => (
+          <button
+            className="picker-row"
+            key={a.id}
+            disabled={busy}
+            onClick={() => void create(a)}
+          >
+            <AgentAvatar agent={a} />
+            <span className="picker-agent-copy">
+              <strong>{a.name}</strong>
+              <small>{a.description || translate("开始新的对话")}</small>
+            </span>
+            <Badge tone={a.status === "working" ? "blue" : "green"}>
+              {statusText[a.status] || a.status}
+            </Badge>
+            <Icon name="right" />
+          </button>
+        ))}
+        {!available.length && (
+          <p className="list-empty">
+            {translate("没有可用的智能体，请到智能体页面查看。")}
+          </p>
+        )}
+      </div>
       {error && (
         <p className="inline-error" role="alert">
           {translate(error)}

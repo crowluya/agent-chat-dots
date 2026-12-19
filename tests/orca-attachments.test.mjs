@@ -13,7 +13,7 @@ test("Orca attachment uploads are room scoped and never accept or disclose arbit
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   createAttachmentTable(db);
-  const nativeId = "24f83bc7-cf60-4b9f-a8e4-2d3eca7bf5f1";
+  const nativeId = "dec00000-0000-4000-8000-000000000004";
   const nativePath =
     "/fixture/agent-session-attachments/" + nativeId + "/meeting notes.txt";
   const calls = [];
@@ -94,7 +94,7 @@ test("Orca native image history exposes scoped preview IDs from structured image
   t.after(() => db.close());
   createAttachmentTable(db);
   const nativePath =
-    "/fixture/agent-session-attachments/24f83bc7-cf60-4b9f-a8e4-2d3eca7bf5f1/review.png";
+    "/fixture/agent-session-attachments/dec00000-0000-4000-8000-000000000004/review.png";
   let calls = 0;
   let image = { isImage: true, mimeType: "image/png", content: "YWJj" };
   const attachments = new OrcaAttachments(

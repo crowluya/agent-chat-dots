@@ -143,7 +143,7 @@ export async function verifyI18n({ page, output }) {
     await page.evaluate(() =>
       document
         .querySelector("#group-mention-options")
-        .textContent.includes("Mika"),
+        .textContent.includes("Mira"),
     ),
     "member mentions remain available in English",
   );

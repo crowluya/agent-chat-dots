@@ -114,8 +114,8 @@ export const initialAgents: Agent[] = [
 export const projects = [
   {
     id: "fruit",
-    name: "AI Fruit",
-    full: "AI Fruit 网站重构",
+    name: "Demo Studio",
+    full: "Demo Studio 网站重构",
     icon: "apple",
     color: "peach",
     desc: "基于多模态 AI 的水果识别与营养分析应用，让健康饮食更简单。",
@@ -415,7 +415,7 @@ export const groupMessages: Message[] = [
     time: "10:01",
     text: "@前端开发助手 这个页面的交互逻辑我调整了一下，请帮我实现，优先处理这个需求。",
     kind: "file",
-    fileName: "AI Fruit - 主页交互优化.fig",
+    fileName: "Demo Studio - 主页交互优化.fig",
   },
   {
     id: "g2",
@@ -459,7 +459,7 @@ export const directMessages: Message[] = [
     time: "10:01",
     text: "@前端开发助手 帮我根据这个 Figma 文件，调整首页 Hero 区域的内容和交互效果。要求：\n1. 使用新的文案和视觉风格\n2. 增加背景动效和滚动交互\n3. 保持响应式适配\n请先阅读文件，分析实现方案。",
     kind: "file",
-    fileName: "AI Fruit 首页改版.fig",
+    fileName: "Demo Studio 首页改版.fig",
   },
   {
     id: "d2",

@@ -81,6 +81,37 @@ async function setup(t, provider) {
   return { ...native, gateway, base, auth, request, login };
 }
 
+test("Multica issue options accept the v0.8.2 status catalog envelope", async (t) => {
+  const { request, state } = await setup(t);
+  state.version = "v0.8.2";
+  state.issueStatuses = {
+    statuses: [
+      { key: "backlog", name: "Backlog", archived_at: null },
+      { key: "custom-ready", name: "Ready", archived_at: null },
+      { key: "old-status", name: "Old status", archived_at: stamp },
+    ],
+    categories: ["backlog", "todo"],
+    total: 3,
+  };
+
+  const options = await request("/issue-options");
+  assert.equal(options.status, 200);
+  assert.deepEqual(options.data.statuses, [
+    { value: "backlog", label: "Backlog" },
+    { value: "custom-ready", label: "Ready" },
+  ]);
+  assert(options.data.assignees.some((assignee) => assignee.id === A));
+  assert.equal((await request("/issues?status=backlog")).status, 200);
+  assert.equal((await request("/issues?status=old-status")).status, 400);
+  assert.deepEqual(state.writes, []);
+  assert.equal(state.executions, 0);
+
+  state.issueStatuses.statuses = [null];
+  const malformed = await request("/issue-options");
+  assert.equal(malformed.status, 502);
+  assert.equal(malformed.data.code, "INVALID_RESPONSE");
+});
+
 test("issue and comment detail preserve only scoped attachment metadata", async (t) => {
   const { request, state } = await setup(t);
   const issueID = state.issues[0].id;

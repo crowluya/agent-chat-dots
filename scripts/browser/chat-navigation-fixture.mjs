@@ -168,6 +168,28 @@ const server = createServer(async (req, res) => {
     if (imageCache && (await imageCache.handle(req, res, url))) return;
     if (startupDelay && ["/app/session", "/app/management/session"].includes(p))
       await new Promise((r) => setTimeout(r, startupDelay));
+    if (p === "/app/orca/unread/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write("data: {}\n\n");
+      streams.add(res);
+      res.on("close", () => streams.delete(res));
+      return;
+    }
+    if (p === "/app/runtime-files/query")
+      return json(res, {
+        configured: false,
+        machine: "fixture-machine",
+        runtime_id: "runtime-fixture",
+        binding_version: "1",
+        roots: [],
+      });
+    if (p === "/app/results")
+      return json(res, {
+        events: [],
+        watches: [],
+        settings: {},
+        continuous: true,
+      });
     if (p === "/app/session")
       return json(res, {
         ...(await get("/app/session")),

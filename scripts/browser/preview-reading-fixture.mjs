@@ -55,7 +55,7 @@ const rows = () => [
     seq: 1,
     chat_session_id: "33333333-3333-4333-8333-333333333333",
     role: "assistant",
-    speaker: "Mika",
+    speaker: "Mira",
     content: "Reading state fixture",
     created_at: "2026-11-06T02:30:00Z",
     attachments: files,

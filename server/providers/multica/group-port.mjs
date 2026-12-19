@@ -1,5 +1,16 @@
 import { ManagementError } from "../../management-service/errors.mjs";
 
+// The title also identifies executions created by another gateway, where the
+// current gateway has no preparation record for their native session IDs.
+const groupExecutionTitle =
+  /^群执行 · [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12} · [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export const groupExecutionSessionTitle = (groupId, preparationId) =>
+  `群执行 · ${groupId} · ${preparationId}`;
+
+export const isGroupExecutionSession = (session) =>
+  typeof session?.title === "string" && groupExecutionTitle.test(session.title);
+
 const select = (row, keys) =>
   Object.fromEntries(
     keys

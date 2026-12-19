@@ -1,0 +1,282 @@
+.live-app .group-bot-avatar {
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+  padding: 4px;
+  margin: -4px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.live-app .group-bot-avatar .avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.live-app .orca-message-row .group-bot-avatar {
+  padding: 7px;
+  margin: -7px;
+}
+.live-app .orca-message-row .group-bot-avatar .avatar {
+  width: 30px;
+  height: 30px;
+}
+.live-app .group-bot-avatar:is(:focus-visible, :hover) .avatar {
+  outline: 2px solid var(--action-ink);
+  outline-offset: 1px;
+}
+.live-app .orca-roster-entry {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.live-app .orca-roster-entry > button:first-child {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+}
+.live-app .orca-roster-entry .icon-button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--action-ink);
+}
+.live-app .orca-roster-entry strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-app #group-roster .orca-roster-entry .drawer-member {
+  flex-direction: row;
+  gap: 10px;
+  padding-inline: 4px;
+}
+.live-app #group-roster .orca-roster-entry .drawer-member > span:not(.avatar) {
+  min-width: 0;
+  text-align: start;
+}
+.live-app #group-roster .orca-roster-entry .drawer-member strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.live-app #group-roster .orca-roster-entry .drawer-member small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.live-app .orca-dialog.group-bot-profile {
+  width: min(92vw, 360px);
+}
+.live-app .group-bot-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.live-app .group-bot-card > .avatar {
+  width: 76px;
+  height: 76px;
+}
+.live-app .group-bot-card h3 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.live-app .group-bot-card p {
+  color: var(--text-2);
+  font-size: 13px;
+  margin: 0;
+}
+.live-app .group-bot-card p[role="alert"] {
+  color: var(--danger-text);
+}
+.live-app .group-bot-actions {
+  display: flex;
+  margin-top: 12px;
+  gap: 8px;
+  width: 100%;
+}
+.live-app .group-bot-card .button {
+  flex: 1;
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+  border-radius: 10px;
+}
+.live-app .orca-dialog.group-bot-settings {
+  inset: 0 0 0 auto;
+  width: min(100vw, 470px);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior: contain;
+}
+.live-app .group-bot-settings > header {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.live-app .group-bot-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--field-bg);
+}
+.live-app .group-bot-scope strong {
+  color: var(--action-ink);
+}
+.live-app .group-bot-settings :is(input, select, textarea, form) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .live-app .orca-dialog.group-bot-settings {
+    width: 100vw;
+  }
+}
+.live-app .message-meta .group-bot-label::before {
+  content: "·";
+  padding-inline: 5px;
+}
+.live-app :is(.group-bot-profile, .group-bot-settings) .button.primary {
+  color: white;
+  background: var(--send-fill);
+  border-color: transparent;
+}
+.live-app
+  :is(.group-bot-profile, .group-bot-settings)
+  .button.primary:enabled:hover {
+  background: color-mix(in srgb, var(--send-fill) 92%, black);
+}
+.live-app .group-bot-settings .button.primary:disabled {
+  background: var(--field-bg);
+  color: var(--secondary-ink);
+  opacity: 1;
+}
+.live-app .group-bot-settings #orca-bot-basic > small[role="status"] {
+  color: var(--action-ink);
+  font-weight: 600;
+}
+
+.live-app .bot-quote-card {
+  flex: none;
+  min-width: 0;
+  background: var(--field-bg);
+  border-inline-start: 3px solid var(--action-ink);
+  border-radius: 9px;
+  padding: 5px 6px 6px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.live-app .issue-group-room .bot-quote-card {
+  margin: 10px 18px 0;
+}
+.live-app .bot-quote-source,
+.live-app .bot-quote-options {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.live-app .bot-quote-source > .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  margin-right: 10px;
+}
+.live-app .bot-quote-copy {
+  flex: 1;
+  min-width: 0;
+}
+.live-app .bot-quote-copy :is(strong, div, small),
+.live-app .bot-quote-model > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-app .bot-quote-copy :is(div, small) {
+  color: var(--secondary-ink);
+}
+.live-app .bot-quote-source .icon-button {
+  flex: none;
+  height: 40px;
+  width: 40px;
+  color: var(--action-ink);
+}
+.live-app .bot-quote-source .icon-button:last-child {
+  color: var(--secondary-ink);
+}
+.live-app .bot-quote-options {
+  gap: 8px;
+  margin-top: 4px;
+}
+.live-app .bot-quote-options :is(button, select) {
+  background: var(--surface);
+  color: var(--action-ink);
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  height: 34px;
+  min-width: 0;
+  padding-inline: 9px;
+  cursor: pointer;
+}
+.live-app .bot-quote-model {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+}
+.live-app .bot-quote-model .quote-effort,
+.live-app .bot-quote-model svg {
+  flex: none;
+}
+.live-app .bot-quote-options select {
+  max-width: 42%;
+  text-overflow: ellipsis;
+}
+.live-app .bot-quote-options :is(button, select):hover {
+  border-color: var(--action-ink);
+}
+.live-app .orca-dialog.quote-model-dialog {
+  width: min(92vw, 414px);
+}
+.live-app .quote-model-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.live-app .quote-model-dialog .button.primary {
+  width: 100%;
+  background: var(--send-fill);
+  color: white;
+  border: 0;
+  min-height: 42px;
+}
+@media (max-width: 760px) {
+  .live-app .bot-quote-options:has(select) .quote-agent {
+    display: none;
+  }
+  .live-app .bot-quote-options:has(select) button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .live-app .issue-group-room .bot-quote-card {
+    margin: 6px 9px 0;
+  }
+  .live-app .bot-quote-source .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .live-app .bot-quote-options :is(button, select) {
+    height: 44px;
+  }
+}

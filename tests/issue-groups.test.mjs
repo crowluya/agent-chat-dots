@@ -5,13 +5,26 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { IssueGroups } from "../server/issue-groups.mjs";
+import { OrcaGroupBridge } from "../server/providers/orca/group-bridge.mjs";
+import { OrcaError } from "../server/providers/orca/transport.mjs";
 import {
   buildContext,
   advanceMemory,
   bytes,
   CONTEXT_BYTES,
+  REUSE_PROMPT_BYTES,
 } from "../server/group-context.mjs";
-async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
+async function fixture(
+  t,
+  {
+    a = "a",
+    b = "b",
+    extraAgents = [],
+    reuseHandoffSession = false,
+    orca,
+    onTurnStream,
+  } = {},
+) {
   const dir = await mkdtemp(path.join(tmpdir(), "issue-group-")),
     file = path.join(dir, "rooms.sqlite");
   let engine;
@@ -27,6 +40,11 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
     project_ids: [],
     lanes: {},
     created_at: "2026-10-19T00:00:00Z",
+    ...(orca && {
+      members: [a, b, ...extraAgents.map((agent) => agent.id)]
+        .map((id) => ({ key: id, native_id: id, source: "multica" }))
+        .concat(orca.members),
+    }),
   };
   const issue = { id: randomUUID(), identifier: "QA-1", assignee_id: null },
     comments = [],
@@ -80,7 +98,7 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
         throw Object.assign(Error("target invocation forbidden"), {
           status: 403,
         });
-      const s = { id: randomUUID(), ...payload };
+      const s = { id: randomUUID(), ...payload, history: [] };
       sessions.push(s);
       return s;
     }
@@ -100,6 +118,7 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
             chat_session_id: session.id,
           };
         session.user = message;
+        session.history.push(message);
         session.task = task;
         answers.set(task, {
           content:
@@ -123,7 +142,7 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
         const a = answers.get(session.task);
         return {
           messages: [
-            ...(session.user ? [session.user] : []),
+            ...session.history,
             ...(a && !a.hold
               ? [
                   {
@@ -131,6 +150,7 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
                     role: "assistant",
                     task_id: session.task,
                     content: a.content,
+                    failure_reason: a.failure_reason,
                     created_at: new Date().toISOString(),
                     chat_session_id: session.id,
                   },
@@ -167,6 +187,9 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
     new IssueGroups({
       file,
       interval: 0,
+      reuseHandoffSession,
+      orcaGroups: orca?.bridge,
+      onTurnStream,
       getGroup: async () => group,
       bindIssue: async (u, w, g, id) => (group.issue_id = id),
     });
@@ -220,10 +243,11 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
     loseSend: () => (loseSend = true),
     deny: () => (deny = true),
     denyAgent: (id) => (deniedAgent = id),
-    reopen: async () => {
+    reopen: async (reuse = reuseHandoffSession) => {
       await engine.close();
+      reuseHandoffSession = reuse;
       engine = make();
-      engine.remember("user", "workspace", upstream);
+      engine.remember("user", "workspace", args.upstream);
     },
     send: async (agent = a, content = "Remember cedar-726", extra = {}) =>
       call("messages", "POST", {
@@ -235,6 +259,647 @@ async function fixture(t, { a = "a", b = "b", extraAgents = [] } = {}) {
       }),
   };
 }
+
+function orcaFixture({ pageSize = 2 } = {}) {
+  const bots = ["Orca One", "Orca Two"].map((name, index) => ({
+    id: randomUUID(),
+    name,
+    agent: index === 0 ? "codex" : "claude",
+    paused: false,
+    chatSessionId: `bot-home-${randomUUID()}`,
+  }));
+  const members = bots.map((bot) => ({
+    key: `orca:bot:${bot.id}`,
+    native_id: bot.id,
+    name: bot.name,
+    source: "orca",
+  }));
+  const groups = new Map(),
+    journals = new Map(),
+    streams = new Map(),
+    dispatches = [];
+  const grant = { botIds: new Set(bots.map((bot) => bot.id)) };
+  let behavior = "running",
+    stopCalls = 0,
+    historyUnavailable = false;
+  let loseGoal = false;
+  const goalOperations = [];
+  const goals = new Map();
+  function startNativeTurn(page) {
+    const itemId = randomUUID();
+    const turn = {
+      kind: "turn",
+      turnId: randomUUID(),
+      userItemId: `codex:${randomUUID()}:0`,
+      state: "running",
+    };
+    page.items.push({
+      itemId,
+      sequence: page.items.length + 1,
+      revision: 1,
+      body: turn,
+    });
+    page.latestTurn = { itemId, turn };
+    page.working = true;
+  }
+  const paired = {
+    async call(method, args) {
+      if (method === "bots.groups.list")
+        return { groups: [...groups.values()].map((row) => row.group) };
+      if (method === "bots.groups.create") {
+        assert.match(
+          args.name,
+          /^群执行 · [0-9a-f]{8} · [0-9a-f]{8} · [0-9a-f]{12}$/,
+        );
+        assert.equal(args.botIds.length, 1);
+        const id = randomUUID(),
+          sessionId = `bot-group-member-${randomUUID()}`;
+        const group = {
+          id,
+          name: args.name,
+          hostId: "local",
+          revision: 1,
+          members: [{ botId: args.botIds[0], sessionId }],
+          replyMode: { kind: "mentions" },
+        };
+        groups.set(id, { group, messages: [] });
+        journals.set(sessionId, {
+          sessionId,
+          epoch: "test",
+          items: [],
+          submissions: [],
+          working: false,
+          fence: 1,
+        });
+        return { group };
+      }
+      const current = groups.get(args.groupId);
+      assert(current, method);
+      const [member] = current.group.members;
+      if (method === "bots.groups.update") {
+        assert.equal(current.group.revision, args.revision);
+        current.group.revision++;
+        current.group.replyMode = args.replyMode;
+        return { group: current.group };
+      }
+      if (method === "bots.groups.read")
+        return {
+          group: current.group,
+          messages: current.messages,
+          hasEarlier: false,
+        };
+      if (method === "bots.groups.stop") {
+        assert.equal(args.botId, member.botId);
+        stopCalls++;
+        return { results: [{ botId: member.botId, ok: true }] };
+      }
+      assert.equal(method, "bots.groups.send");
+      assert.equal(current.group.replyMode.botId, member.botId);
+      assert.equal(args.revision, current.group.revision);
+      dispatches.push(args);
+      const lost = () =>
+        new OrcaError("lost", 503, "orca_pairing", "uncertain");
+      if (behavior === "lost-before-write") throw lost();
+      const operationId = randomUUID();
+      const native = {
+        ...member,
+        operationId,
+        ...(behavior === "paused-race" && {
+          failure: { code: "groupBotUnavailable" },
+        }),
+        ...(behavior === "failed-before-journal" && {
+          failure: { code: "test_dispatch_failure" },
+        }),
+      };
+      const message = {
+        id: args.messageId,
+        sequence: current.messages.length + 1,
+        text: args.text,
+        turns: [native],
+      };
+      current.messages.push(message);
+      if (behavior !== "paused-race" && behavior !== "failed-before-journal") {
+        const page = journals.get(member.sessionId);
+        const accepted = randomUUID(),
+          userItemId = `orca:${accepted}`,
+          itemId = randomUUID();
+        page.submissions.push({
+          queuedMessageId: operationId,
+          clientMessageId: accepted,
+          dispatchState: "accepted",
+        });
+        page.items.push({
+          itemId: userItemId,
+          sequence: page.items.length + 1,
+          revision: 1,
+          body: {
+            role: "user",
+            kind: "message",
+            blocks: [{ type: "text", text: args.text }],
+          },
+        });
+        const turn = { kind: "turn", userItemId, state: "running" };
+        page.items.push({
+          itemId,
+          sequence: page.items.length + 1,
+          revision: 1,
+          body: turn,
+        });
+        page.latestTurn = { itemId, turn };
+        page.working = true;
+      }
+      if (behavior === "lost-after-write") throw lost();
+      return { message };
+    },
+    subscribe(method, params, runtimeId, signal, receive) {
+      assert.equal(method, "agentSession.subscribe");
+      assert.match(params.sessionId, /^bot-group-member-/);
+      streams.set(params.sessionId, receive);
+      receive({
+        type: "snapshot",
+        sessionId: params.sessionId,
+        page: structuredClone(journals.get(params.sessionId)),
+      });
+      const close = () => streams.delete(params.sessionId);
+      signal.addEventListener("abort", close, { once: true });
+      return close;
+    },
+  };
+  const chat = {
+    paired,
+    access: (user, workspace) =>
+      user === "user" && workspace === "workspace" ? grant : null,
+    groups: {
+      botRecords: async () => bots.filter((bot) => grant.botIds.has(bot.id)),
+    },
+    async rpc(method, args) {
+      if (method === "status.get") return { runtimeId: "live" };
+      const sessionId = args.sessionId ?? args.envelope?.sessionId;
+      const journal = journals.get(sessionId);
+      assert(journal, "no Home Chat reads");
+      if (method === "agentSession.options")
+        return { threadGoal: { current: goals.get(sessionId) ?? null } };
+      if (method === "agentSession.threadGoal") {
+        const { change, envelope } = args;
+        goalOperations.push(args);
+        if (loseGoal === "before")
+          throw new OrcaError("lost", 503, "orca_pairing", "uncertain");
+        if (change.kind === "set") {
+          goals.set(sessionId, {
+            objective: change.objective,
+            status: "active",
+          });
+          journal.items.push({
+            itemId: `orca:${encodeURIComponent(`thread-goal:${envelope.clientOperationId}`)}`,
+            sequence: journal.items.length + 1,
+            revision: 1,
+            body: {
+              kind: "message",
+              role: "user",
+              sentAs: "goal",
+              blocks: [{ type: "text", text: change.objective }],
+            },
+          });
+          startNativeTurn(journal);
+        } else if (change.kind === "status") {
+          goals.get(sessionId).status = change.status;
+          if (change.status === "active" && !journal.working)
+            startNativeTurn(journal);
+        } else goals.delete(sessionId);
+        if (loseGoal === "after")
+          throw new OrcaError("lost", 503, "orca_pairing", "uncertain");
+        return { ok: true, value: { change: change.kind } };
+      }
+      if (method === "agentSession.cancel") {
+        goalOperations.push(args);
+        assert.equal(args.turnId, journal.latestTurn.turn.turnId);
+        journal.latestTurn.turn.state = "interrupted";
+        journal.working = false;
+        goals.get(sessionId).status = "paused";
+        return { ok: true };
+      }
+      assert.equal(method, "agentSession.history");
+      if (historyUnavailable)
+        throw new OrcaError("test outage", 503, "orca_unavailable");
+      const page = structuredClone(journal);
+      const eligible = page.items.filter(
+        (item) => !args.cursor || item.sequence < args.cursor.sequence,
+      );
+      page.items = eligible.slice(-Math.min(pageSize, args.limit));
+      page.hasOlder = eligible.length > page.items.length;
+      if (page.hasOlder)
+        page.window = {
+          nextCursor: { epoch: page.epoch, sequence: page.items[0].sequence },
+        };
+      return { ok: true, page };
+    },
+  };
+  function reply(bot, text, state = "completed") {
+    const group = [...groups.values()].find(
+      (row) => row.group.members[0].botId === bot.id,
+    );
+    const id = group.group.members[0].sessionId;
+    const page = journals.get(id);
+    page.items.push({
+      itemId: randomUUID(),
+      sequence: page.items.length + 1,
+      revision: 1,
+      turnScope: { turnItemId: page.latestTurn.itemId },
+      body: {
+        role: "assistant",
+        kind: "message",
+        blocks: [{ type: "text", text }],
+      },
+    });
+    page.latestTurn.turn.state = state;
+    page.working = state === "running";
+    streams.get(id)?.({
+      type: "snapshot",
+      sessionId: id,
+      page: structuredClone(page),
+    });
+  }
+  return {
+    bridge: new OrcaGroupBridge(chat, { enabled: true }),
+    bots,
+    members,
+    dispatches,
+    groups,
+    grant,
+    reply,
+    behave: (mode) => (behavior = mode),
+    stopCount: () => stopCalls,
+    blockHistory: (blocked) => (historyUnavailable = blocked),
+    goalOperations,
+    goalStreams: streams,
+    loseGoal: (when) => (loseGoal = when),
+    nextGoalTurn(status) {
+      const page = journals.values().next().value;
+      if (status) goals.get(page.sessionId).status = status;
+      startNativeTurn(page);
+    },
+    appendToolRows(count) {
+      const page = journals.values().next().value;
+      for (let index = 0; index < count; index++) {
+        page.items.push({
+          itemId: `tool-${index}`,
+          sequence: page.items.length + 1,
+          revision: 1,
+          body: { kind: "toolCall" },
+        });
+      }
+    },
+  };
+}
+
+const goalRequestId = () => `${Date.now()}-${randomUUID().replaceAll("-", "")}`;
+const goalCommand = (f, member, change, requestId = goalRequestId()) =>
+  f.call("orca-goal", "POST", { agent_id: member.key, requestId, change });
+
+test("Orca group goal streams and archives each automatic round through completion and restart", async (t) => {
+  const orca = orcaFixture({ pageSize: 160 }),
+    frames = [];
+  const f = await fixture(t, {
+    orca,
+    onTurnStream: (...args) => frames.push(args.at(-1)),
+  });
+  const member = orca.members[0],
+    bot = orca.bots[0];
+  const objective = { kind: "set", objective: "Do two isolated goal rounds" };
+  const requestId = goalRequestId();
+  await goalCommand(f, member, objective, requestId);
+  await f.flush();
+  await assert.rejects(f.send(member.key, "goal owns the lane"), {
+    status: 409,
+  });
+  orca.reply(bot, "Growing answer", "running");
+  await new Promise(setImmediate);
+  assert(frames.some((frame) => frame.goal && frame.text === "Growing answer"));
+  orca.appendToolRows(1000);
+  orca.reply(bot, "Finished first round\n@Orca Two should not start");
+  orca.nextGoalTurn("complete");
+  await f.reopen();
+  f.engine.wake(f.k);
+  await f.flush();
+  const running = (await f.call("conversation")).data.orca_goals[0];
+  assert.equal(running.status, "complete");
+  assert.equal(running.running, true);
+  orca.reply(bot, "Finished final round");
+  f.engine.wake(f.k);
+  await f.flush();
+  await goalCommand(f, member, objective, requestId);
+  await f.call("sync", "POST", { full: true });
+  await f.flush();
+  const page = (await f.call("conversation")).data;
+  assert.equal(page.orca_goals[0].running, false);
+  assert.equal(
+    page.messages.filter((entry) => entry.message_kind === "orca_goal").length,
+    1,
+  );
+  assert.equal(
+    page.messages.filter((entry) => entry.message_kind === "orca_goal_reply")
+      .length,
+    2,
+  );
+  assert.equal(f.comments.length, 3);
+  assert.equal(orca.dispatches.length, 0);
+  assert.equal(orca.goalOperations.length, 1);
+});
+
+test("a paused goal drains before admitting an ordinary turn and resume excludes that turn from goal archives", async (t) => {
+  const orca = orcaFixture(),
+    f = await fixture(t, { orca });
+  const [member, other] = orca.members,
+    [bot] = orca.bots;
+  await assert.rejects(
+    goalCommand(f, other, { kind: "set", objective: "Unsupported" }),
+    { status: 409, code: "orca_goal_unsupported" },
+  );
+  orca.bridge.active = false;
+  await assert.rejects(
+    goalCommand(f, member, { kind: "set", objective: "Off" }),
+    { status: 403 },
+  );
+  orca.bridge.active = true;
+  orca.bridge.allowlist.add("another-room");
+  await assert.rejects(
+    goalCommand(f, member, { kind: "set", objective: "Outside allowlist" }),
+    { status: 403 },
+  );
+  orca.bridge.allowlist.clear();
+  bot.paused = true;
+  await assert.rejects(
+    goalCommand(f, member, { kind: "set", objective: "Paused Bot" }),
+    { status: 409, code: "groupBotUnavailable" },
+  );
+  assert.equal(orca.goalOperations.length, 0);
+  bot.paused = false;
+  await goalCommand(f, member, { kind: "set", objective: "Compare replies" });
+  await goalCommand(f, member, { kind: "status", status: "paused" });
+  await assert.rejects(f.send(member.key, "still owns the lane"), {
+    status: 409,
+  });
+  orca.reply(bot, "This is a goal reply");
+  f.engine.wake(f.k);
+  await f.flush();
+  await f.send(member.key, "Ordinary while goal paused");
+  await f.flush();
+  await assert.rejects(
+    goalCommand(f, member, { kind: "status", status: "active" }),
+    { status: 409 },
+  );
+  orca.reply(bot, "This is an ordinary reply");
+  f.engine.wake(f.k);
+  await f.flush();
+  bot.paused = true;
+  await assert.rejects(
+    goalCommand(f, member, { kind: "status", status: "active" }),
+    { status: 409, code: "groupBotUnavailable" },
+  );
+  bot.paused = false;
+  await goalCommand(f, member, { kind: "status", status: "active" });
+  orca.reply(bot, "Interrupted partial reply", "running");
+  await goalCommand(f, member, { kind: "stop" });
+  await f.flush();
+  assert.equal(
+    (await f.call("conversation")).data.orca_goals[0].status,
+    "paused",
+  );
+  await goalCommand(f, member, { kind: "clear" });
+  await f.flush();
+  const page = (await f.call("conversation")).data;
+  assert.deepEqual(page.orca_goals, []);
+  assert.deepEqual(
+    page.messages
+      .filter((entry) => entry.role === "assistant")
+      .map((entry) => entry.content),
+    ["This is a goal reply", "This is an ordinary reply"],
+  );
+});
+
+test("unconfirmed goal set is read-only until receipt or explicit retry, and revocation cuts its stream", async (t) => {
+  const orca = orcaFixture(),
+    f = await fixture(t, { orca });
+  const [member] = orca.members,
+    [bot] = orca.bots;
+  const objective = { kind: "set", objective: "Recover an ambiguous set" },
+    id = goalRequestId();
+  orca.loseGoal("before");
+  await assert.rejects(goalCommand(f, member, objective, id), {
+    status: 503,
+    code: "orca_goal_uncertain",
+  });
+  await f.flush();
+  assert.equal(f.comments.length, 0);
+  assert.equal(orca.goalOperations.length, 1);
+  orca.loseGoal("after");
+  await assert.rejects(goalCommand(f, member, objective, id), {
+    status: 503,
+    code: "orca_goal_uncertain",
+  });
+  await f.flush();
+  const page = (await f.call("conversation")).data;
+  assert.equal(page.orca_goals[0].objective, objective.objective);
+  assert.equal(f.comments.length, 1);
+  assert.deepEqual(
+    orca.goalOperations.map((entry) => entry.envelope.clientOperationId),
+    [id, id],
+  );
+  assert.equal(orca.goalStreams.size, 1);
+  orca.grant.botIds.delete(bot.id);
+  assert.deepEqual((await f.call("conversation")).data.orca_goals, []);
+  assert.equal(orca.goalStreams.size, 0);
+  orca.reply(bot, "Unarchived after revocation");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.comments.length, 1);
+  await assert.rejects(goalCommand(f, member, { kind: "clear" }), {
+    status: 403,
+  });
+});
+
+test("mixed Issue group streams, archives once across restart and hands off from Orca to Orca to Multica", async (t) => {
+  const orca = orcaFixture(),
+    frames = [];
+  const f = await fixture(t, {
+    a: randomUUID(),
+    orca,
+    onTurnStream: (...args) => frames.push(args.at(-1)),
+  });
+  const [first, second] = orca.members;
+  await f.send(first.key, "Please start this synthetic chain");
+  await f.flush();
+  orca.reply(orca.bots[0], "Partial reply", "running");
+  await new Promise(setImmediate);
+  assert.equal(frames.at(-1)?.text, "Partial reply");
+  assert.equal(
+    (await f.call("conversation")).data.turns[0].live_preview,
+    "Partial reply",
+  );
+  f.loseArchive();
+  orca.reply(
+    orca.bots[0],
+    `Completed one.\n[@Orca Two](mention://orca-bot/${second.native_id}) take over.`,
+  );
+  await f.engine.flights.get(f.k);
+  await f.reopen();
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(orca.dispatches.length, 2);
+  orca.reply(orca.bots[1], "Completed two.\n@Alice finish the chain.");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(
+    f.comments.filter((comment) => comment.content.includes("**Orca One**"))
+      .length,
+    1,
+  );
+  assert.equal(
+    f.comments.filter((comment) => comment.content.includes("**Orca Two**"))
+      .length,
+    1,
+  );
+  assert(
+    f.comments.some((comment) => comment.content.includes("Alice confirms")),
+  );
+  assert(
+    f.comments.every((comment) =>
+      comment.suppress_agent_ids.every((id) => !id.startsWith("orca:")),
+    ),
+  );
+  assert(f.engine.turns(f.k).every((turn) => turn.state === "completed"));
+});
+
+test("lost Orca acknowledgements reconcile across pages and zero matches never resend or stall a Multica lane", async (t) => {
+  const orca = orcaFixture();
+  const f = await fixture(t, { orca });
+  orca.behave("lost-after-write");
+  await f.send(orca.members[0].key, "Exactly once");
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "uncertain");
+  orca.reply(orca.bots[0], "One reply");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(orca.dispatches.length, 1);
+  assert.equal(f.engine.turns(f.k)[0].state, "completed");
+  orca.behave("lost-before-write");
+  const pending = await f.send(orca.members[0].key, "No match");
+  await f.send("a");
+  await f.flush();
+  await assert.rejects(f.call(`turns/${pending.data.turn_id}/retry`, "POST"), {
+    status: 409,
+  });
+  assert.equal(orca.dispatches.length, 2);
+  assert.equal(
+    f.engine.turns(f.k).find((turn) => turn.id === pending.data.turn_id).state,
+    "uncertain",
+  );
+  assert(
+    f.comments.some((comment) => comment.content.includes("Alice confirms")),
+  );
+});
+
+test("Orca paused race is retryable, attachments are rejected and a cancelled turn cannot hand off", async (t) => {
+  const orca = orcaFixture();
+  const f = await fixture(t, { orca });
+  const [first, second] = orca.members;
+  await assert.rejects(
+    f.send(first.key, "attachment", { attachment_ids: [randomUUID()] }),
+    { status: 400 },
+  );
+  orca.behave("paused-race");
+  const paused = await f.send(first.key, "Check pause race");
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "failed");
+  assert.equal(orca.dispatches.length, 1);
+  orca.behave("running");
+  await f.call(`turns/${paused.data.turn_id}/retry`, "POST");
+  await f.flush();
+  await f.call(`turns/${paused.data.turn_id}/stop-chain`, "POST");
+  await f.flush();
+  assert.equal(orca.stopCount(), 1);
+  orca.reply(orca.bots[0], `@${second.name} late`, "interrupted");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "cancelled");
+  assert.equal(orca.dispatches.length, 2);
+  assert.equal(
+    f.comments.filter((comment) => comment.content.includes("**Orca One**"))
+      .length,
+    0,
+  );
+});
+
+test("a long acknowledged Orca turn archives the complete reply once", async (t) => {
+  const orca = orcaFixture({ pageSize: 160 });
+  const f = await fixture(t, { orca });
+  await f.send(orca.members[0].key, "Long execution");
+  await f.flush();
+  orca.reply(orca.bots[0], "First part.", "running");
+  orca.appendToolRows(1000);
+  orca.reply(orca.bots[0], "Last part.");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "completed");
+  assert.equal(orca.dispatches.length, 1);
+  assert.equal(
+    f.comments.filter((c) => c.content.includes("First part.\n\nLast part.")).length,
+    1,
+  );
+});
+
+test("stopping an acknowledged Orca turn does not depend on journal availability", async (t) => {
+  const orca = orcaFixture();
+  const f = await fixture(t, { orca });
+  const sent = await f.send(orca.members[0].key, "Stop without journal");
+  await f.flush();
+  orca.blockHistory(true);
+  await f.call(`turns/${sent.data.turn_id}/stop-chain`, "POST");
+  await f.flush();
+  assert.equal(orca.stopCount(), 1);
+  orca.blockHistory(false);
+  orca.reply(orca.bots[0], "Interrupted", "interrupted");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "cancelled");
+  assert.equal(orca.stopCount(), 1);
+});
+
+test("an Orca post failure before a journal item can be manually retried, but revocation cannot trigger a duplicate", async (t) => {
+  const orca = orcaFixture();
+  const f = await fixture(t, { orca });
+  const [bot] = orca.bots;
+  orca.behave("failed-before-journal");
+  const sent = await f.send(orca.members[0].key, "Retry a known post failure");
+  const retry = `turns/${sent.data.turn_id}/retry`;
+  await f.flush();
+  f.engine.wake(f.k);
+  await f.flush();
+  const failed = f.engine.turns(f.k)[0];
+  assert.equal(failed.state, "failed");
+  assert(failed.orca_operation_id);
+  assert(!failed.orca_execution_id);
+  orca.behave("running");
+  await f.call(retry, "POST");
+  await f.flush();
+  assert.equal(orca.dispatches.length, 2);
+  assert.equal(
+    f.engine.turns(f.k)[0].prior_receipts[0].orca_operation_id,
+    failed.orca_operation_id,
+  );
+
+  orca.grant.botIds.delete(bot.id);
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "uncertain");
+  orca.grant.botIds.add(bot.id);
+  await assert.rejects(f.call(retry, "POST"), { status: 409 });
+  assert.equal(orca.dispatches.length, 2);
+  orca.reply(bot, "Recovered original execution.");
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k)[0].state, "completed");
+});
 
 test("Issue is the permanent full transcript; browser-independent context reaches the next Agent in a fresh session", async (t) => {
   const f = await fixture(t);
@@ -615,12 +1280,649 @@ const handoffIDs = {
 };
 const passTo = (id, task = "Continue cedar-726") =>
   `转交：[@Member](mention://agent/${id}) ${task}`;
-const finishReply = async (f, content) => {
-  const session = f.sessions.at(-1);
+const finishReply = async (f, content, session = f.sessions.at(-1)) => {
   Object.assign(f.answers.get(session.task), { content, hold: false });
   f.engine.wake(f.k);
   await f.flush();
 };
+const nativeSends = (f) =>
+  f.calls.filter(
+    (call) => call.method === "POST" && call.endpoint.endsWith("/messages"),
+  );
+const interceptNative = (f, intercept) => {
+  const upstream = f.args.upstream;
+  f.args.upstream = (endpoint, init) =>
+    intercept(endpoint, init, () => upstream(endpoint, init));
+  f.engine.remember("user", "workspace", f.args.upstream);
+};
+const startHandoff = async (
+  t,
+  content = "Preserve the root objective cedar-726",
+  prepare,
+) => {
+  const f = await fixture(t, { ...handoffIDs, reuseHandoffSession: true });
+  await prepare?.(f);
+  f.setHold(true);
+  await f.send(handoffIDs.a, content);
+  await f.flush();
+  await finishReply(f, passTo(handoffIDs.b, "Review the root objective"));
+  assert.equal(f.sessions.length, 2);
+  return f;
+};
+const slotFor = (f, agent = handoffIDs.a) =>
+  f.engine.db
+    .prepare("SELECT * FROM handoff_sessions WHERE room=? AND agent_id=?")
+    .get(f.k, agent);
+
+test("P3 returns A→B→A in two hidden native sessions and sends a bounded, self-contained UTF-8 prompt", async (t) => {
+  const f = await startHandoff(
+    t,
+    "Root objective " + '需求😀"\\\n'.repeat(2100),
+  );
+  const [firstSession, secondSession] = f.sessions;
+  const before = slotFor(f);
+  const delta = f.engine.insert(f.k, "native:incremental", {
+    role: "user",
+    speaker: "Tester",
+    content: "Only use the signed output.",
+    comment_id: randomUUID(),
+    created_at: new Date().toISOString(),
+  });
+  await finishReply(
+    f,
+    passTo(
+      handoffIDs.a,
+      "Check the signed output " + '交接😀"\\\n'.repeat(2100),
+    ),
+    secondSession,
+  );
+  const [root, , returned] = f.engine.turns(f.k);
+  assert.equal(f.sessions.length, 2);
+  assert.equal(nativeSends(f).length, 3);
+  assert.equal(returned.session_id, firstSession.id);
+  assert.deepEqual(
+    [...f.engine.hiddenSessions()].sort(),
+    [firstSession.id, secondSession.id].sort(),
+  );
+  assert.equal(
+    f.engine.db.prepare("SELECT count(*) AS n FROM preparations").get().n,
+    2,
+  );
+  assert.equal(returned.context.fresh_session, false);
+  assert.equal(returned.context.prompt_bytes, bytes(firstSession.user.content));
+  assert(returned.context.prompt_bytes < root.context.prompt_bytes);
+  assert(returned.context.prompt_bytes <= REUSE_PROMPT_BYTES);
+  t.diagnostic(
+    `A→B→A fixture: ${f.sessions.length} sessions, ${nativeSends(f).length} sends, ${returned.context.prompt_bytes} UTF-8 bytes on the reused hop (root: ${root.context.prompt_bytes}).`,
+  );
+  assert(firstSession.user.content.endsWith(returned.reconcile_token));
+  const packet = JSON.parse(
+    firstSession.user.content.match(
+      /<agent-chat-group-context>\n(.*)\n<\/agent-chat-group-context>/,
+    )[1],
+  );
+  assert.equal(packet.since_seq, before.last_seq);
+  assert.equal(
+    packet.root_task.comment_id,
+    f.engine.entry(root.user_entry).comment_id,
+  );
+  assert.match(packet.root_task.content, /^Root objective/);
+  assert.match(packet.handoff.content, /Check the signed output/);
+  assert(packet.root_task.truncated && packet.handoff.truncated);
+  assert.deepEqual(
+    packet.recent.map((entry) => entry.comment_id),
+    [f.engine.entry(delta).comment_id],
+  );
+  await finishReply(f, "Signed output verified.", firstSession);
+  const after = slotFor(f);
+  const reply = f.engine.entries(f.k).at(-1);
+  assert.equal(after.reuse_count, 1);
+  assert.equal(after.last_seq, reply.seq);
+  assert.equal(after.last_accounted_task_id, returned.task_id);
+  assert.equal(
+    after.est_bytes,
+    before.est_bytes + returned.context.prompt_bytes,
+  );
+  const conversation = (await f.call("conversation", "GET")).data;
+  assert.equal(
+    conversation.turns.at(-1).context.prompt_bytes,
+    returned.context.prompt_bytes,
+  );
+  assert(!Object.hasOwn(conversation.turns.at(-1), "reconcile_token"));
+});
+
+test("P3 retries a confirmed failed attempt with a new receipt, then recovers a lost send on page two", async (t) => {
+  const f = await startHandoff(t);
+  const [a, b] = f.sessions;
+  await finishReply(f, passTo(handoffIDs.a), b);
+  f.answers.get(a.task).failure_reason = "confirmed native failure";
+  await finishReply(f, "First attempt failed.", a);
+  const failed = f.engine.turns(f.k).at(-1);
+  assert.equal(failed.state, "failed");
+  assert.equal(slotFor(f).reuse_count, 0);
+  const initial = a.history.at(-1);
+  let pages = 0;
+  const cursor = { id: randomUUID(), created_at: "2026-12-09T04:00:00Z" };
+  interceptNative(f, (endpoint, _init, next) => {
+    if (
+      !endpoint.startsWith(`/api/chat/sessions/${a.id}/messages/page?limit=50`)
+    )
+      return next();
+    pages++;
+    return endpoint.includes("before_created_at")
+      ? {
+          messages: [{ ...initial, content: a.user.content }, a.user],
+          has_more: false,
+        }
+      : {
+          messages: [{ ...initial, ...cursor }],
+          has_more: true,
+          next_cursor: cursor,
+        };
+  });
+  f.loseSend();
+  await f.call(`turns/${failed.id}/retry`, "POST");
+  await f.flush();
+  const recovered = f.engine.turns(f.k).at(-1);
+  assert.equal(pages, 2);
+  assert.equal(f.sessions.length, 2);
+  assert.equal(nativeSends(f).length, 4);
+  assert.equal(recovered.state, "running");
+  assert.notEqual(recovered.attempt_id, failed.attempt_id);
+  assert.notEqual(recovered.task_id, failed.task_id);
+  assert.equal(recovered.task_id, a.task);
+  assert.equal(recovered.native_message_id, a.user.id);
+  assert.deepEqual(recovered.prior_receipts, [
+    {
+      attempt_id: failed.attempt_id,
+      native_message_id: failed.native_message_id,
+      task_id: failed.task_id,
+      session_id: a.id,
+    },
+  ]);
+});
+
+test("P3 pauses only the recipient lane when paginated send evidence is incomplete or ambiguous", async (t) => {
+  for (const scenario of [
+    "missing",
+    "duplicates",
+    "stalled",
+    "forward",
+    "malformed",
+    "budget",
+  ]) {
+    await t.test(scenario, async (t) => {
+      const f = await startHandoff(t);
+      const [a, b] = f.sessions;
+      const cursorId = randomUUID();
+      let pages = 0;
+      interceptNative(f, (endpoint, _init, next) => {
+        if (
+          !endpoint.startsWith(
+            `/api/chat/sessions/${a.id}/messages/page?limit=50`,
+          )
+        )
+          return next();
+        const current = ++pages;
+        if (scenario === "missing") return { messages: [], has_more: false };
+        if (scenario === "duplicates")
+          return {
+            messages: [a.user, { ...a.user, id: randomUUID() }],
+            has_more: false,
+          };
+        const beforeHour =
+          scenario === "forward"
+            ? current
+            : scenario === "stalled"
+              ? 5
+              : 23 - current;
+        const cursor = {
+          id: cursorId,
+          created_at: `2026-12-09T${String(beforeHour).padStart(2, "0")}:00:00Z`,
+        };
+        return {
+          messages: [
+            { ...a.user, ...cursor, role: "assistant" },
+            ...(current === 1 ? [a.user] : []),
+          ],
+          has_more: true,
+          next_cursor:
+            scenario === "malformed" ? { ...cursor, id: randomUUID() } : cursor,
+        };
+      });
+      f.loseSend();
+      await finishReply(f, passTo(handoffIDs.a), b);
+      const turn = f.engine.turns(f.k).at(-1);
+      assert.equal(turn.state, "uncertain");
+      assert.equal(turn.session_id, a.id);
+      assert.equal(turn.send_attempted, true);
+      assert(!turn.task_id);
+      assert.equal(
+        pages,
+        scenario === "budget"
+          ? 5
+          : ["stalled", "forward"].includes(scenario)
+            ? 2
+            : 1,
+      );
+      await assert.rejects(
+        f.call(`turns/${turn.id}/retry`, "POST"),
+        (error) => error.status === 409,
+      );
+      await f.send(handoffIDs.a, "Queued behind the unknown receipt");
+      await f.send(handoffIDs.b, "Independent work");
+      await f.flush();
+      assert.deepEqual(
+        f.engine
+          .turns(f.k)
+          .slice(-2)
+          .map((row) => row.state),
+        ["queued", "running"],
+      );
+      assert.equal(nativeSends(f).length, 4);
+      assert.equal(f.sessions.length, 3);
+    });
+  }
+});
+
+test("P3 reconciles ambiguous HTTP or transport responses in the same session", async (t) => {
+  for (const status of [408, 409, 429, 502, 404]) {
+    await t.test(String(status), async (t) => {
+      const f = await startHandoff(t);
+      const [a, b] = f.sessions;
+      interceptNative(f, async (endpoint, init, next) => {
+        if (
+          endpoint !== `/api/chat/sessions/${a.id}/messages` ||
+          init?.method !== "POST"
+        )
+          return next();
+        await next();
+        throw Object.assign(
+          Error("response lost after accepting the message"),
+          {
+            status,
+            ...(status === 404 ? { outcome: "unknown" } : {}),
+          },
+        );
+      });
+      await finishReply(f, passTo(handoffIDs.a), b);
+      const turn = f.engine.turns(f.k).at(-1);
+      assert.equal(turn.task_id, a.task);
+      assert.equal(turn.session_id, a.id);
+      assert.equal(turn.send_attempted, true);
+      assert.equal(f.sessions.length, 2);
+      assert.equal(nativeSends(f).length, 3);
+    });
+  }
+});
+
+test("P3 leaves a busy native session in its lane and does not rotate it while busy", async (t) => {
+  const f = await startHandoff(t);
+  const [a, b] = f.sessions;
+  let busy = true;
+  interceptNative(f, (endpoint, _init, next) =>
+    busy && endpoint === `/api/chat/sessions/${a.id}/pending-task`
+      ? { queued_tasks: [{ task_id: randomUUID(), status: "queued" }] }
+      : next(),
+  );
+  await finishReply(f, passTo(handoffIDs.a), b);
+  assert.equal(f.engine.turns(f.k).at(-1).state, "queued");
+  assert.equal(f.sessions.length, 2);
+  assert.equal(nativeSends(f).length, 2);
+  assert.equal(slotFor(f).session_id, a.id);
+  busy = false;
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k).at(-1).session_id, a.id);
+  assert.equal(nativeSends(f).length, 3);
+});
+
+test("P3 never replaces a session on loss of group, user, Agent, project or session access", async (t) => {
+  for (const scenario of [
+    "401",
+    "403",
+    "archived group",
+    "archived Agent",
+    "removed member",
+    "removed project",
+    "project denied",
+  ]) {
+    await t.test(scenario, async (t) => {
+      const project = randomUUID();
+      let denyProject = false;
+      const f = await startHandoff(t, undefined, (f) => {
+        f.group.project_ids = [project];
+        interceptNative(f, async (endpoint, _init, next) => {
+          if (endpoint === `/api/projects/${project}`) {
+            if (denyProject)
+              throw Object.assign(Error("project permission revoked"), {
+                status: 403,
+              });
+            return { id: project };
+          }
+          if (
+            scenario === "archived Agent" &&
+            endpoint === "/api/agents" &&
+            denyProject
+          )
+            return (await next()).map((agent) =>
+              agent.id === handoffIDs.a
+                ? { ...agent, archived_at: "2026-12-09" }
+                : agent,
+            );
+          return next();
+        });
+      });
+      const [a, b] = f.sessions;
+      let permissionChanged = false;
+      // Change access after B's reply can still be archived, just before A's
+      // already accepted child resolves its execution session.
+      const getGroup = f.engine.getGroup;
+      f.engine.getGroup = async (...args) => {
+        const group = await getGroup(...args);
+        if (!permissionChanged && f.engine.turns(f.k).length === 3) {
+          permissionChanged = true;
+          if (scenario === "removed member") group.agent_ids = [handoffIDs.b];
+          if (scenario === "removed project") group.project_ids = [];
+          if (scenario === "archived group") group.status = "archived";
+          if (["project denied", "archived Agent"].includes(scenario))
+            denyProject = true;
+        }
+        return group;
+      };
+      interceptNative(f, (endpoint, _init, next) => {
+        if (
+          ["401", "403"].includes(scenario) &&
+          endpoint === `/api/chat/sessions/${a.id}`
+        )
+          throw Object.assign(Error("session access lost"), {
+            status: Number(scenario),
+          });
+        return next();
+      });
+      await finishReply(f, passTo(handoffIDs.a), b);
+      assert.equal(f.sessions.length, 2);
+      assert.equal(nativeSends(f).length, 2);
+      assert.equal(slotFor(f).session_id, a.id);
+      if (scenario === "401") {
+        assert(!f.engine.actors.has(f.engine.actorKey("user", "workspace")));
+        assert.equal(f.engine.turns(f.k).at(-1).state, "queued");
+      } else {
+        assert.equal(f.engine.turns(f.k).at(-1).state, "failed");
+      }
+    });
+  }
+});
+
+test("P3 rotates only a verified unavailable or outdated session and retries a rejected send at most once", async (t) => {
+  for (const scenario of [
+    "404",
+    "archived session",
+    "runtime changed",
+    "count limit",
+    "byte limit",
+    "send 410",
+    "send 404 with live session",
+  ]) {
+    await t.test(scenario, async (t) => {
+      const f = await startHandoff(t);
+      const [a, b] = f.sessions;
+      let rejected = 0;
+      interceptNative(f, async (endpoint, init, next) => {
+        if (endpoint === `/api/chat/sessions/${a.id}`) {
+          if (scenario === "404" || (scenario === "send 410" && rejected))
+            throw Object.assign(Error("native session gone"), { status: 404 });
+          if (scenario === "archived session")
+            return { ...(await next()), status: "archived" };
+        }
+        if (scenario === "runtime changed" && endpoint === "/api/runtimes")
+          return [{ id: "resource-runtime", daemon_id: "replacement-machine" }];
+        if (
+          endpoint === `/api/chat/sessions/${a.id}/messages` &&
+          init?.method === "POST" &&
+          ["send 410", "send 404 with live session"].includes(scenario)
+        ) {
+          rejected++;
+          throw Object.assign(Error("definitive native rejection"), {
+            status: scenario === "send 410" ? 410 : 404,
+          });
+        }
+        return next();
+      });
+      if (scenario === "count limit")
+        f.engine.db
+          .prepare(
+            "UPDATE handoff_sessions SET reuse_count=3 WHERE session_id=?",
+          )
+          .run(a.id);
+      if (scenario === "byte limit")
+        f.engine.db
+          .prepare(
+            "UPDATE handoff_sessions SET est_bytes=48000 WHERE session_id=?",
+          )
+          .run(a.id);
+      await finishReply(f, passTo(handoffIDs.a), b);
+      const turn = f.engine.turns(f.k).at(-1);
+      if (scenario === "send 404 with live session") {
+        assert.equal(f.sessions.length, 2);
+        assert.equal(rejected, 1);
+        assert.equal(turn.state, "failed");
+        assert.equal(turn.send_attempted, false);
+      } else {
+        assert.equal(f.sessions.length, 3);
+        assert.equal(turn.session_id, f.sessions[2].id);
+        assert.equal(turn.context.fresh_session, true);
+        assert.equal(nativeSends(f).length, 3);
+        if (scenario === "send 410") {
+          assert.equal(rejected, 1);
+          assert(turn.session_fallback_used);
+          assert.equal(turn.prior_receipts[0].session_id, a.id);
+          assert.notEqual(turn.prior_receipts[0].attempt_id, turn.attempt_id);
+        }
+        await finishReply(f, "Replacement finished.");
+        assert.equal(slotFor(f).session_id, turn.session_id);
+        assert.equal(slotFor(f).reuse_count, 0);
+      }
+    });
+  }
+});
+
+test("P3 serializes retry, cancel and stop-chain behind a send whose acknowledgement is in flight", async (t) => {
+  const f = await startHandoff(t);
+  const [a, b] = f.sessions;
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  interceptNative(f, async (endpoint, init, next) => {
+    if (
+      endpoint !== `/api/chat/sessions/${a.id}/messages` ||
+      init?.method !== "POST"
+    )
+      return next();
+    const ack = await next();
+    entered.resolve();
+    await release.promise;
+    return ack;
+  });
+  const finish = finishReply(f, passTo(handoffIDs.a), b);
+  await entered.promise;
+  const [root, , turn] = f.engine.turns(f.k);
+  assert.equal(turn.state, "sending");
+  assert(turn.attempt_id && turn.reconcile_token && turn.session_id);
+  const retry = assert.rejects(
+    f.call(`turns/${turn.id}/retry`, "POST"),
+    (error) => error.status === 409,
+  );
+  const cancel = f.call(`turns/${turn.id}/cancel`, "POST");
+  const stop = f.call(`turns/${root.id}/stop-chain`, "POST");
+  try {
+    await new Promise(setImmediate);
+    assert.equal(f.engine.turns(f.k).at(-1).state, "sending");
+    assert(!f.engine.handoffStopped(f.k, root.id));
+    assert(!f.calls.some((call) => call.endpoint.endsWith("/cancel")));
+  } finally {
+    release.resolve();
+  }
+  await Promise.all([finish, retry, cancel, stop]);
+  await f.flush();
+  assert.equal(f.engine.turns(f.k).at(-1).state, "cancelled");
+  assert(f.engine.handoffStopped(f.k, root.id));
+  assert.equal(
+    f.calls.filter((call) => call.endpoint === `/api/tasks/${a.task}/cancel`)
+      .length,
+    1,
+  );
+  assert.equal(nativeSends(f).length, 3);
+  assert.equal(f.sessions.length, 2);
+});
+
+test("P3 restarts after a committed reply archive and accounts for that task exactly once", async (t) => {
+  const f = await startHandoff(t);
+  const [a, b] = f.sessions;
+  await finishReply(f, passTo(handoffIDs.a), b);
+  const first = slotFor(f);
+  let loseReply = true,
+    unavailable = false;
+  interceptNative(f, async (endpoint, init, next) => {
+    if (!endpoint.includes("/comments")) return next();
+    if (init?.method === "POST" && loseReply) {
+      loseReply = false;
+      await next();
+      unavailable = true;
+      throw Error("archive committed but acknowledgement lost");
+    }
+    if (unavailable)
+      throw Error("current Issue history is temporarily unavailable");
+    return next();
+  });
+  await finishReply(f, "Archive exactly once.", a);
+  const pending = f.engine.turns(f.k).at(-1);
+  assert.equal(pending.state, "archiving_reply");
+  assert.deepEqual(slotFor(f), first);
+  unavailable = false;
+  await f.reopen();
+  f.engine.wake(f.k);
+  await f.flush();
+  const completed = f.engine.turns(f.k).at(-1);
+  assert.equal(completed.state, "completed");
+  const watermarks = slotFor(f);
+  assert.equal(watermarks.reuse_count, 1);
+  assert.equal(watermarks.last_seq, f.engine.entries(f.k).at(-1).seq);
+  assert.equal(watermarks.last_accounted_task_id, completed.task_id);
+  f.engine.saveTurn({ ...completed, state: "archiving_reply" });
+  await f.reopen();
+  f.engine.wake(f.k);
+  await f.flush();
+  assert.deepEqual(slotFor(f), watermarks);
+  assert.equal(
+    f.comments.filter((c) => c.content.includes("Archive exactly once."))
+      .length,
+    1,
+  );
+  assert.equal(nativeSends(f).length, 3);
+});
+
+test("P3 finishes an already bound attempt after disabling reuse and sends the next hop through a new session", async (t) => {
+  const f = await startHandoff(t);
+  const [a, b] = f.sessions;
+  let hide = true;
+  interceptNative(f, (endpoint, _init, next) =>
+    hide &&
+    endpoint.startsWith(`/api/chat/sessions/${a.id}/messages/page?limit=50`)
+      ? { messages: [], has_more: false }
+      : next(),
+  );
+  f.loseSend();
+  await finishReply(f, passTo(handoffIDs.a), b);
+  const before = f.engine.turns(f.k).at(-1);
+  assert.equal(before.state, "uncertain");
+  assert(before.attempt_id);
+  await f.reopen(false);
+  hide = false;
+  f.engine.wake(f.k);
+  await f.flush();
+  const after = f.engine.turns(f.k).at(-1);
+  assert.equal(after.session_id, before.session_id);
+  assert.equal(after.attempt_id, before.attempt_id);
+  assert.equal(after.task_id, a.task);
+  await finishReply(f, passTo(handoffIDs.b, "Finish with reuse disabled"), a);
+  const fresh = f.engine.turns(f.k).at(-1);
+  assert.equal(f.sessions.length, 3);
+  assert.equal(nativeSends(f).length, 4);
+  assert.equal(slotFor(f).reuse_count, 1);
+  assert.equal(fresh.context.fresh_session, true);
+  assert(!fresh.attempt_id);
+});
+
+test("P3 preserves manual, attachment, disabled history, and explicitly resumed legacy behavior", async (t) => {
+  await t.test("manual and attachment sessions", async (t) => {
+    const f = await startHandoff(t);
+    const [a, b] = f.sessions;
+    await f.send(handoffIDs.a, "An independent manual turn");
+    await f.flush();
+    assert.equal(f.sessions.length, 3);
+    assert.notEqual(f.engine.turns(f.k).at(-1).session_id, a.id);
+    await finishReply(f, "Independent result.");
+    const prep = (await f.call("prepare", "POST", { agent_id: handoffIDs.a }))
+      .data;
+    const attachment = randomUUID();
+    interceptNative(f, (endpoint, _init, next) =>
+      endpoint === `/api/attachments/${attachment}`
+        ? {
+            id: attachment,
+            filename: "input.txt",
+            chat_session_id: prep.session_id,
+          }
+        : next(),
+    );
+    await f.send(handoffIDs.a, "Use the attachment", {
+      preparation_id: prep.id,
+      attachment_ids: [attachment],
+    });
+    await f.flush();
+    const attached = f.engine.turns(f.k).at(-1);
+    assert.equal(attached.preparation_id, prep.id);
+    assert.equal(attached.session_id, prep.session_id);
+    assert.deepEqual(nativeSends(f).at(-1).body.attachment_ids, [attachment]);
+    assert(!attached.attempt_id);
+    await finishReply(f, "Attachment received.");
+    assert.equal(f.sessions.length, 4);
+    assert.equal(f.engine.handoffSession(f.k, attached), undefined);
+    await finishReply(f, passTo(handoffIDs.a), b);
+    assert.equal(f.engine.turns(f.k).at(-1).session_id, a.id);
+  });
+  await t.test("history sharing off", async (t) => {
+    const f = await startHandoff(t, undefined, (f) => {
+      f.group.share_history = false;
+    });
+    await finishReply(f, passTo(handoffIDs.a), f.sessions[1]);
+    assert.equal(f.sessions.length, 3);
+    assert.equal(f.engine.turns(f.k).at(-1).context.fresh_session, true);
+    assert.equal(slotFor(f), undefined);
+  });
+  await t.test("explicit legacy resume", async (t) => {
+    const f = await fixture(t, { ...handoffIDs, reuseHandoffSession: false });
+    f.setHold(true);
+    await f.send();
+    await f.flush();
+    const root = f.engine.turns(f.k)[0];
+    delete root.handoff_policy;
+    f.engine.saveTurn(root);
+    await finishReply(f, passTo(handoffIDs.b));
+    await f.reopen(true);
+    const source = f.engine.entries(f.k).at(-1);
+    await f.call(`messages/${source.id}/handoffs`, "POST");
+    await f.flush();
+    await finishReply(f, passTo(handoffIDs.a));
+    assert.equal(f.sessions.length, 3);
+    assert(
+      f.engine
+        .turns(f.k)
+        .slice(1)
+        .every((turn) => turn.resume_legacy && !turn.attempt_id),
+    );
+    assert.equal(slotFor(f), undefined);
+  });
+});
 test("a verified Agent mention creates one shared-context handoff and keeps the real speaker", async (t) => {
   const f = await fixture(t, handoffIDs);
   f.setHold(true);
@@ -696,7 +1998,10 @@ test("plain mentions can alternate between the same members past the previous ho
   await f.flush();
   for (let i = 0; i < 7; i++) {
     const name = i % 2 ? "Alice" : "Bob";
-    await finishReply(f, `@${name} handle step ${i + 1}. @${name} then report back.`);
+    await finishReply(
+      f,
+      `@${name} handle step ${i + 1}. @${name} then report back.`,
+    );
     assert.equal(f.sessions.length, i + 2);
     assert.equal(f.sessions.at(-1).agent_id, i % 2 ? handoffIDs.a : handoffIDs.b);
     assert.match(f.sessions.at(-1).user.content, /用户原始任务：\nComplete the original task cedar-726/);
@@ -1448,6 +2753,29 @@ test("group Issue denial stops this room's writes without removing the workspace
   assert.equal(f.sessions.length, 1);
   assert.match(f.engine.room(f.k).error, /revoked/);
 });
+test("verified group access clears a persisted login warning and preserves other sync errors", async (t) => {
+  const f = await fixture(t);
+  const notice = "登录已失效，请重新登录后继续同步群消息";
+  f.engine.saveRoom(f.k, {
+    ...f.engine.room(f.k),
+    checked_at: new Date().toISOString(),
+    error: notice,
+  });
+  assert.equal((await f.call("conversation")).data.error, "");
+  assert.equal(f.engine.room(f.k).error, "");
+  assert.equal(f.comments.length, 0);
+  assert.equal(f.sessions.length, 0);
+
+  const archiveError = "归档失败，请重试";
+  f.engine.saveRoom(f.k, { ...f.engine.room(f.k), error: archiveError });
+  assert.equal((await f.call("conversation")).data.error, archiveError);
+
+  f.engine.saveRoom(f.k, { ...f.engine.room(f.k), error: notice });
+  f.deny();
+  await assert.rejects(f.call("conversation"), /revoked/);
+  assert.equal(f.engine.room(f.k).error, notice);
+});
+
 test("expired auth cannot evict a newer session registered during its request", async (t) => {
   const f = await fixture(t);
   const old = f.engine.actors.get(f.engine.actorKey("user", "workspace"));
@@ -1886,7 +3214,8 @@ test("stopping a handoff chain cancels queued and running children, ignores late
   const bob = children.find((turn) => turn.agent_id === handoffIDs.b);
   const review = children.find((turn) => turn.agent_id === extraAgents[0].id);
   f.answers.get(bob.task_id).content = "@Alice replay this late reply.";
-  f.answers.get(review.task_id).content = "@Alice replay this other late reply.";
+  f.answers.get(review.task_id).content =
+    "@Alice replay this other late reply.";
   // Keep a further delivery queued in Bob's lane, where his active turn is still ahead of it.
   await finishReply(f, "@Bob follow up when free");
   const additional = f.engine.turns(f.k).find((turn) => turn.parent_turn === review.id);
@@ -1904,7 +3233,9 @@ test("stopping a handoff chain cancels queued and running children, ignores late
   const source = f.engine.entries(f.k).find((entry) => entry.turn_id === root.id && entry.role === "assistant");
   assert.equal(f.engine.handoffView(f.k, f.engine.entry(source.id), f.group).stopped, true);
   await f.reopen();
-  await assert.rejects(f.call(`messages/${source.id}/handoffs`, "POST"), { status: 409 });
+  await assert.rejects(f.call(`messages/${source.id}/handoffs`, "POST"), {
+    status: 409,
+  });
   await f.call(`turns/${root.id}/stop-chain`, "POST");
   await f.flush();
   assert.equal(f.engine.turns(f.k).filter((turn) => turn.root_turn === root.id).length, 3);

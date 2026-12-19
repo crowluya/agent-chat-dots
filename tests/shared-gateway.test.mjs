@@ -38,6 +38,7 @@ test("two device listeners share groups, optimistic edits, memory, dispatch dedu
   let sends = 0;
   const heldAgents = new Set([A]);
   const invalidTokens = new Set();
+  const deniedTokens = new Set();
   const upstream = createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture"),
       p = url.pathname;
@@ -57,10 +58,14 @@ test("two device listeners share groups, optimistic edits, memory, dispatch dedu
           req.headers.authorization === "Bearer mul_other" ? "other" : "owner",
       });
     if (p === "/api/workspaces")
-      return send([
-        { id: W, slug: "test" },
-        { id: A, slug: "other-workspace" },
-      ]);
+      return send(
+        deniedTokens.has(req.headers.authorization)
+          ? []
+          : [
+              { id: W, slug: "test" },
+              { id: A, slug: "other-workspace" },
+            ],
+      );
     if (p === "/api/agents")
       return send([
         { id: A, name: "Agent A" },
@@ -331,8 +336,11 @@ test("two device listeners share groups, optimistic edits, memory, dispatch dedu
     (await call(0, base + "/conversation")).data.memory.pinned,
     "shared memory",
   );
-  // Keep a native job active under the phone's last registered callback,
-  // then log that device out without polling from desktop to restore actors.
+  // A new login has not opened the workspace yet. The background worker
+  // should verify its access after the device that started the job signs out.
+  await login(bases[0], "mul_returning");
+  await login(bases[0], "mul_denied");
+  deniedTokens.add("Bearer mul_denied");
   const stale = await login(bases[0], "mul_stale");
   assert.equal(
     (await call(0, "/app/groups", "GET", undefined, stale)).status,
@@ -347,10 +355,13 @@ test("two device listeners share groups, optimistic edits, memory, dispatch dedu
   });
   await until(() => sends === 3);
   const beforeLogout = comments.length;
+  deniedTokens.add("Bearer mul_desktop");
   assert.equal((await call(1, "/app/session", "DELETE")).status, 200);
   heldAgents.delete(A);
   await until(() => comments.length > beforeLogout);
-  assert.equal(comments.at(-1).auth, "Bearer mul_desktop");
+  assert.equal(comments.at(-1).auth, "Bearer mul_returning");
+  assert.equal(sends, 3);
+  deniedTokens.delete("Bearer mul_desktop");
   for (const s of streams) s.controller.abort();
   await Promise.all(streams.map((s) => s.reading));
   await stop(gateway);

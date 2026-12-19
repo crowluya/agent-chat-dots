@@ -136,7 +136,7 @@ export async function verifyGroupSettings({ page, output }) {
     "No results feedback missing",
   );
   await page.fill(search, "");
-  await page.click('[aria-label="查看Mika简介"]');
+  await page.click('[aria-label="查看Mira简介"]');
   assert(
     await page.evaluate(() =>
       document
@@ -153,7 +153,7 @@ export async function verifyGroupSettings({ page, output }) {
     ),
     "Name click must not remove member",
   );
-  await page.click('[aria-label="移除Mika"]');
+  await page.click('[aria-label="移除Mira"]');
   assert(
     await page.evaluate(
       () =>
@@ -227,7 +227,7 @@ export async function verifyGroupSettings({ page, output }) {
       document.querySelector('[aria-label="群名称"]').value ===
       "其他窗口保存的名称",
   );
-  await page.click('[aria-label="移除hermes-researcher"]');
+  await page.click('[aria-label="移除hermes-demo"]');
   await page.click(".group-settings-links > summary");
   const project = await page.evaluate(
     () =>

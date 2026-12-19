@@ -1,3 +1,4 @@
+import { useGallery } from "./chat-controls";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, jsonBody } from "./api";
 import { t } from "./i18n";
@@ -108,12 +109,14 @@ function OrcaImageTile({
 }
 
 export function OrcaFiles({
+  gallery,
   files,
   load,
   onRemove,
   disabled,
   thumbnail,
 }: {
+  gallery?: OrcaFile[];
   files?: OrcaFile[];
   load?: (id: string) => Promise<string>;
   onRemove?: (id: string) => void;
@@ -137,6 +140,7 @@ export function OrcaFiles({
   async function open(file: OrcaFile) {
     if (!load) return;
     const now = ++version.current;
+    setZoom(false);
     const local = thumbnail?.(file.id);
     setPreview({ file, src: local });
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -149,6 +153,7 @@ export function OrcaFiles({
         setPreview({ file, error: errorText(error) });
     }
   }
+  const slider = useGallery(preview ? gallery || [] : [], preview?.file.id, zoom, open);
   if (!files?.length) return null;
   return (
     <div className="orca-file-list">
@@ -187,7 +192,8 @@ export function OrcaFiles({
       {load && (
         <dialog
           ref={dialog}
-          className="orca-file-preview"
+          className="orca-file-preview chat-image-reader"
+          {...slider.gestures}
           aria-label={preview?.file.name}
           onClose={() => {
             version.current++;
@@ -223,6 +229,7 @@ export function OrcaFiles({
               {t("关闭")}
             </button>
           </div>
+          {slider.controls}
           {preview?.error ? (
             <div role="alert">
               <p>{preview.error}</p>

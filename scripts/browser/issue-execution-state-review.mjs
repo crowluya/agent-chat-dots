@@ -76,7 +76,7 @@ export async function verifyIssueExecution({ page, output }) {
   check(
     idle[0].state === "进行中" &&
       idle[1].state === "进行中" &&
-      idle[0].agent === "Mika",
+      idle[0].agent === "Mira",
     "in-progress Issues with ended tasks retain status and assignee without either animation",
   );
   check(
@@ -90,7 +90,7 @@ export async function verifyIssueExecution({ page, output }) {
   check(
     running[0].worker &&
       running[0].edge &&
-      running[0].agent === "hermes-researcher" &&
+      running[0].agent === "hermes-demo" &&
       !running[2].edge,
     "only actual executing task owners light the card and avatar",
   );
@@ -128,7 +128,7 @@ export async function verifyIssueExecution({ page, output }) {
   await control("taskStatus=403");
   await expectIdle();
   check(
-    (await rows())[0].agent === "Mika",
+    (await rows())[0].agent === "Mira",
     "task permission loss removes worker animation and retains the Issue assignee",
   );
   await control("taskStatus=200&state=done&running=1");

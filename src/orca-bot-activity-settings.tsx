@@ -218,6 +218,11 @@ export function OrcaBotActivitySettings({
         <Button type="submit" primary disabled={!changed || busy}>
           {t("保存计划和事项")}
         </Button>
+        {changed && (
+          <small className="orca-unsaved" role="status">
+            {t("未保存的更改")}
+          </small>
+        )}
         {saved && !changed && <p role="status">{t("已保存")}</p>}
         {error && <p role="alert">{error}</p>}
       </fieldset>

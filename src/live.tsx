@@ -1,3 +1,5 @@
+import { NavigationIcon } from "./navigation-icon";
+import { ResultProvider } from "./result-feed";
 import { nativeEvents } from "./native-events";
 import { multicaClient, legacyMulticaContext } from "./multica-client";
 import {
@@ -43,7 +45,15 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { Avatar, Button, Empty, Icon, IconButton, Modal } from "./ui";
+import {
+  Avatar,
+  Button,
+  Empty,
+  Icon,
+  IconButton,
+  Modal,
+  SearchBox,
+} from "./ui";
 import {
   api,
   errorText,
@@ -58,7 +68,7 @@ import {
 import { LiveChat } from "./live-chat";
 import { useOrcaUnread, type OrcaUnreadState } from "./orca-unread";
 import { RemoteDesktopProvider } from "./remote-desktop-sessions";
-import { LiveModules } from "./live-modules";
+import { LiveModules, type UsageFilterMemory } from "./live-modules";
 import "./live.css";
 import "./autopilot-account.css";
 import "./group-settings.css";
@@ -70,9 +80,15 @@ import "./chat-history-navigation.css";
 import "./quota.css";
 import "./context-usage.css";
 import "./chat-working.css";
+import "./result-feed.css";
 import "./compact-issues.css";
 import "./remote-desktop.css";
 import "./file-explorer.css";
+import "./workspace-ui.css";
+import "./orca-agents.css";
+import "./messenger.css";
+import "./orca-group-bot.css";
+import "./chat-themes.css";
 
 export type AppContext = {
   management: {
@@ -105,38 +121,79 @@ const navigation = [
   ["statistics", "统计", "chart", "/statistics/quota"],
 ];
 
+// Each request captures its own address. Switching forms must neither transfer
+// the resend limit to a different recipient nor reset it for the original one.
+function useCodeCooldown(email: string) {
+  const address = email.trim().toLowerCase();
+  const [deadlines, setDeadlines] = useState(new Map<string, number>());
+  const [now, setNow] = useState(Date.now);
+  const active = deadlines.size > 0;
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      setDeadlines(
+        (current) => new Map([...current].filter(([, until]) => until > time)),
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  function markSent() {
+    const time = Date.now();
+    setNow(time);
+    setDeadlines((current) => new Map(current).set(address, time + 60_000));
+  }
+  const remaining = (deadlines.get(address) ?? now) - now;
+  return { cooldown: Math.max(0, Math.ceil(remaining / 1000)), markSent };
+}
+
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [method, setMethod] = useState<"email" | "pat">("email");
   const [email, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [token, setToken] = useState("");
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [sent, setSent] = useState(false),
-    [cooldown, setCooldown] = useState(0);
+    [error, setError] = useState("");
+  const { cooldown, markSent } = useCodeCooldown(email);
+  const formVersion = useRef(0);
   const [server, setServer] = useState("");
+  const [configAttempt, setConfigAttempt] = useState(0);
   const [loginOptions, setLoginOptions] = useState<LoginOptions | null>(null);
   useEffect(() => {
+    let active = true;
     void api<{ server: string; login: LoginOptions }>("/app/config")
       .then((c) => {
+        if (!active) return;
         setServer(c.server);
         setLoginOptions(c.login);
         if (!c.login.emailCode) setMethod("pat");
       })
-      .catch((e) => setError(errorText(e)));
-  }, []);
-  useEffect(() => {
-    if (!cooldown) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
+      .catch((e) => {
+        if (active) setError(errorText(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [configAttempt]);
+  function clearFeedback() {
+    formVersion.current++;
+    setError("");
+  }
+  function switchMethod(next: typeof method) {
+    if (method === next) return;
+    clearFeedback();
+    setMethod(next);
+  }
   async function run(action: () => Promise<void>) {
+    const version = formVersion.current;
     setBusy(true);
     setError("");
     try {
       await action();
     } catch (e) {
-      setError(errorText(e));
+      if (version === formVersion.current) setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -160,34 +217,33 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
         <h2>
           {loginOptions
             ? translate(loginOptions.title)
-            : translate("正在加载…")}
+            : error
+              ? translate("加载失败")
+              : translate("正在加载…")}
         </h2>
         <p>{translate("登录后继续你的聊天与项目协作")}</p>
-        <div className="login-tabs">
-          {loginOptions?.emailCode && (
+        {loginOptions && (
+          <div className="login-tabs">
+            {loginOptions?.emailCode && (
+              <button
+                className={method === "email" ? "active" : ""}
+                onClick={() => switchMethod("email")}
+              >
+                {translate("邮箱验证码")}
+              </button>
+            )}
             <button
-              className={method === "email" ? "active" : ""}
-              onClick={() => {
-                setMethod("email");
-                setError("");
-              }}
+              className={method === "pat" ? "active" : ""}
+              onClick={() => switchMethod("pat")}
             >
-              {translate("邮箱验证码")}
+              {loginOptions?.tokenLabel || translate("访问令牌")}
             </button>
-          )}
-          <button
-            className={method === "pat" ? "active" : ""}
-            onClick={() => {
-              setMethod("pat");
-              setError("");
-            }}
-          >
-            {loginOptions?.tokenLabel || translate("访问令牌")}
-          </button>
-        </div>
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!loginOptions || busy) return;
             void run(async () => {
               const result = await api<{ user: User }>(
                 method === "pat" ? "/app/login/pat" : "/app/login/verify-code",
@@ -199,7 +255,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
             });
           }}
         >
-          {method === "email" ? (
+          {!loginOptions ? null : method === "email" ? (
             <>
               <label>
                 {translate("邮箱")}
@@ -208,7 +264,11 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setCode("");
+                    clearFeedback();
+                  }}
                 />
               </label>
               <label>
@@ -231,8 +291,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
                           undefined,
                           jsonBody({ email }),
                         );
-                        setSent(true);
-                        setCooldown(60);
+                        markSent();
                       })
                     }
                   >
@@ -240,7 +299,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
                   </Button>
                 </div>
               </label>
-              {sent && (
+              {cooldown > 0 && (
                 <small role="status">
                   {translate("验证码已发送，请查看邮箱。")}
                 </small>
@@ -265,23 +324,39 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
             </>
           )}
           {error && (
-            <p className="inline-error" role="alert">
+            <div className="inline-error" role="alert">
               {translate(error)}
-            </p>
+              {!loginOptions && (
+                <Button
+                  icon="refresh"
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setConfigAttempt((n) => n + 1);
+                  }}
+                >
+                  {translate("重试")}
+                </Button>
+              )}
+            </div>
           )}
-          <Button
-            type="submit"
-            primary
-            disabled={busy || !loginOptions}
-            icon={busy ? "loader" : "right"}
-          >
-            {busy ? translate("正在连接…") : translate("登录并继续")}
-          </Button>
+          {loginOptions && (
+            <Button
+              type="submit"
+              primary
+              disabled={busy}
+              icon={busy ? "loader" : "right"}
+            >
+              {busy ? translate("正在连接…") : translate("登录并继续")}
+            </Button>
+          )}
         </form>
-        <div className="login-server">
-          <Icon name="lock" size={14} />
-          <span>{server}</span>
-        </div>
+        {server && (
+          <div className="login-server">
+            <Icon name="lock" size={14} />
+            <span>{server}</span>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -318,11 +393,15 @@ export function LiveApp() {
   const hasExtensions =
     !!management && can(management.capabilities, "extensions.multica");
   const orcaUnread = useOrcaUnread(
-    user && workspaceID && hasExtensions ? management?.client.context : undefined,
+    user && workspaceID && hasExtensions
+      ? management?.client.context
+      : undefined,
   );
   const chatIdentity = management
     ? JSON.stringify(management.client.context)
     : "";
+  // Keep navigation state only for the current signed-in workspace.
+  const usageFilters = useMemo<UsageFilterMemory>(() => ({}), [chatIdentity]);
   const chatCache = useMemo(() => {
     let storage: Storage | undefined;
     try {
@@ -363,11 +442,35 @@ export function LiveApp() {
   workspaceRef.current = workspaceID;
   const userRef = useRef(user?.id);
   userRef.current = user?.id;
+  const [workspaceSearch, setWorkspaceSearch] = useState("");
+  const matchingScopes = workspaces.filter((w) =>
+    (w.name + " " + w.slug)
+      .toLowerCase()
+      .includes(workspaceSearch.trim().toLowerCase()),
+  );
   const workspace = workspaces.find((w) => w.id === workspaceID);
-  const module = path.split("/")[1] || "chat";
+  const route = path.split("?")[0].split("/").filter(Boolean);
+  const module = route[0] || "chat";
+  const parentRoute = () => {
+    if (
+      route.length > 2 &&
+      (["runtimes", "agents", "tools"].includes(module) ||
+        (module === "workspace" && route[1] === "projects"))
+    )
+      return "/" + route.slice(0, 2).join("/");
+    if (
+      module === "agents" ||
+      module === "chat" ||
+      (module === "runtimes" && route[1])
+    )
+      return "/" + module;
+    return module === "runtimes" || module === "statistics"
+      ? "/me"
+      : "/discover";
+  };
   const detail =
     (module === "chat" && path.split("?")[0] !== "/chat") ||
-    (module === "agents" && path.split("/").filter(Boolean).length > 1) ||
+    (module === "agents" && route.length > (route[1] === "orca" ? 2 : 1)) ||
     (module === "runtimes" && path.split("/").filter(Boolean).length > 1);
   useEffect(() => {
     if (
@@ -437,6 +540,8 @@ export function LiveApp() {
   }, [toast]);
   const acceptWorkspaces = useCallback(
     (result: ManagementSession, userID: string) => {
+      setError("");
+      setWorkspaceSearch("");
       setManagementInfo(result);
       setWorkspaces(result.scopes);
       let saved: string | null = null;
@@ -640,6 +745,13 @@ export function LiveApp() {
           setDataVersion((v) => v + 1);
         } else if (frame.type === "resource.changed") {
           setDataVersion((v) => v + 1);
+          if (["issue", "comment"].includes(frame.resource?.kind))
+            window.dispatchEvent(
+              new CustomEvent("result-change", {
+                detail:
+                  frame.resource.kind === "issue" ? frame.resource.id : null,
+              }),
+            );
           if (["agent", "project"].includes(frame.resource?.kind)) {
             clearTimeout(reconcile);
             reconcile = setTimeout(() => void refresh().catch(() => {}), 350);
@@ -735,8 +847,24 @@ export function LiveApp() {
           {user.name}
           {translate("。选择一个工作区开始协作。")}
         </p>
-        <div>
-          {workspaces.map((w) => (
+        {workspaces.length > 1 && (
+          <SearchBox
+            value={workspaceSearch}
+            onChange={setWorkspaceSearch}
+            placeholder={translate("搜索工作区名称或标识")}
+          />
+        )}
+        <div className="workspace-options">
+          {!matchingScopes.length && !error && (
+            <p role="status">
+              {!managementInfo
+                ? translate("正在加载工作区…")
+                : workspaces.length
+                  ? translate("没有匹配结果")
+                  : translate("暂无可用工作区，加入后请刷新。")}
+            </p>
+          )}
+          {matchingScopes.map((w) => (
             <button
               className="workspace-choice"
               key={w.id}
@@ -856,9 +984,13 @@ export function LiveApp() {
                     )
                   }
                 >
-                  <Icon name={icon} size={26} />
+                  <NavigationIcon name={icon} size={26} />
                   {id === "chat" && orcaUnread.hasUnread && (
-                    <span className="orca-nav-unread" role="img" aria-label={translate("Orca 有未读消息")} />
+                    <span
+                      className="orca-nav-unread"
+                      role="img"
+                      aria-label={translate("Orca 有未读消息")}
+                    />
                   )}
                   <span>
                     {translate(
@@ -890,8 +1022,8 @@ export function LiveApp() {
                     : translate("实时连接中断")
               }
             />
-            <button onClick={() => setSettings(true)}>
-              <Icon name="settings" size={25} />
+            <button aria-pressed={settings} onClick={() => setSettings(true)}>
+              <NavigationIcon name="settings" />
               <span>{translate("设置")}</span>
             </button>
           </div>
@@ -900,23 +1032,15 @@ export function LiveApp() {
           <IconButton
             icon="back"
             title={translate("返回")}
-            onClick={() =>
-              go(
-                module === "chat"
-                  ? "/chat"
-                  : module === "agents"
-                    ? "/agents"
-                    : module === "runtimes" && detail
-                      ? "/runtimes"
-                      : module === "runtimes" || module === "statistics"
-                        ? "/me"
-                        : "/discover",
-              )
-            }
+            onClick={() => go(parentRoute())}
           />
           <strong>
             {detail
-              ? ""
+              ? module === "agents"
+                ? translate("智能体")
+                : module === "runtimes"
+                  ? translate("运行时")
+                  : ""
               : module === "desk"
                 ? translate("工作台")
                 : module === "tools"
@@ -968,6 +1092,7 @@ export function LiveApp() {
           <LiveChat ctx={ctx} path={path} />
         ) : (
           <LiveModules
+            usageFilters={usageFilters}
             key={JSON.stringify([management.client.context, module])}
             ctx={ctx}
             path={path}
@@ -979,7 +1104,7 @@ export function LiveApp() {
             ["agents", translate("智能体"), "users", "/agents"],
             ["files", translate("文件"), "folder", "/files"],
             ["discover", translate("发现"), "browser", "/discover"],
-            ["me", translate("我"), "settings", "/me"],
+            ["me", translate("我"), "person", "/me"],
             ["workspace", "Issues", "alert", "/workspace/issues"],
           ]
             .filter(([id]) =>
@@ -1000,9 +1125,13 @@ export function LiveApp() {
                 }
                 onClick={() => go(target)}
               >
-                <Icon name={icon} size={24} />
+                <NavigationIcon name={icon} size={24} />
                 {id === "chat" && orcaUnread.hasUnread && (
-                  <span className="orca-nav-unread" role="img" aria-label={translate("Orca 有未读消息")} />
+                  <span
+                    className="orca-nav-unread"
+                    role="img"
+                    aria-label={translate("Orca 有未读消息")}
+                  />
                 )}
                 <span>{translate(label)}</span>
               </button>
@@ -1010,11 +1139,10 @@ export function LiveApp() {
         </nav>
         {settings && (
           <Modal
+            className="account-settings"
             title={translate("账户与工作区")}
             onClose={() => setSettings(false)}
           >
-            <LanguageSelect />
-            <ThemeSelect userId={user.id} />
             <div className="account-summary">
               <Avatar name={user.name} />
               <div>
@@ -1035,6 +1163,7 @@ export function LiveApp() {
                 {workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
+                    {w.slug && w.slug !== w.name ? " · " + w.slug : ""}
                   </option>
                 ))}
               </select>
@@ -1044,6 +1173,10 @@ export function LiveApp() {
                 "消息和任务保存在对应的 Multica 工作区。切换工作区会关闭当前对话。",
               )}
             </p>
+            <div className="account-preferences">
+              <LanguageSelect />
+              <ThemeSelect userId={user.id} />
+            </div>
             <Button
               icon="unplug"
               onClick={() =>
@@ -1079,7 +1212,9 @@ export function LiveApp() {
           {hasExtensions && (
             <ChatHistorySync context={management.client.context} path={path} />
           )}
-          {content}
+          <ResultProvider ctx={ctx} enabled={hasExtensions}>
+            {content}
+          </ResultProvider>
         </ChatCacheProvider>
       </AttachmentCacheProvider>
     </RemoteDesktopProvider>

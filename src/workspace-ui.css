@@ -1,0 +1,1364 @@
+/* Live UI only. Keep shell widths, safe area insets and resizable panels
+   owned by the layout components. Use a darker ink for text on soft green. */
+:where(.live-app, .login-page, .workspace-pick) {
+  --action-ink: light-dark(#096e46, #7ce5b1);
+  --secondary-ink: color-mix(in srgb, var(--text) 68%, var(--surface));
+  --section-space: clamp(12px, 2vw, 24px);
+}
+:where(.live-app, .login-page, .workspace-pick)
+  :is(button, summary, a, select, input, textarea):focus-visible {
+  outline: 2px solid var(--action-ink);
+  outline-offset: -2px;
+}
+:where(.live-app, .login-page, .workspace-pick) .search-box:focus-within {
+  box-shadow: inset 0 0 0 1px var(--action-ink);
+  background: var(--surface);
+}
+:where(.live-app, .workspace-pick) .search-box input:focus-visible {
+  outline: none;
+}
+.live-app .search-box .icon-button {
+  flex: none;
+}
+.live-app .page-heading h1 {
+  font-size: 21px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.live-app .page-heading {
+  gap: 12px;
+  align-items: center;
+}
+.live-app .page-heading p,
+.live-app .settings-note {
+  color: var(--secondary-ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.live-app .modal-heading {
+  gap: 12px;
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 12px;
+}
+.live-app .modal-heading h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.live-app .modal-heading .icon-button {
+  flex: none;
+}
+.live-app .toast {
+  border-inline-start: 4px solid var(--accent);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.live-app .inline-error,
+.login-card .inline-error {
+  padding: 12px;
+  border-inline-start: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 6%, var(--surface));
+  overflow-wrap: anywhere;
+}
+.live-app .live-tabs button.active,
+.live-app .nav-items button.active,
+.live-app .mobile-bottom-nav [aria-current="page"] {
+  color: var(--action-ink);
+  font-weight: 600;
+}
+.live-app .nav-items button svg,
+.live-app .mobile-bottom-nav svg {
+  stroke-width: 1.8;
+}
+.live-app .mobile-page-header .icon-button {
+  background: var(--surface);
+  border-radius: 12px;
+}
+.live-app .mobile-home .mobile-menu {
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.live-app .mobile-menu-row > button:first-child > svg:first-child,
+.live-app .mobile-settings > svg:first-child {
+  box-sizing: content-box;
+  flex: none;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--action-ink);
+}
+.live-app .mobile-menu-row small {
+  color: var(--secondary-ink);
+}
+.live-app .mobile-profile,
+.live-app .account-summary {
+  padding: 18px;
+  background: var(--accent-soft);
+  border-radius: 14px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.live-app .account-preferences {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+  padding-block: 18px;
+  border-block: 1px solid var(--divider);
+}
+.live-app .account-settings .settings-note {
+  margin-top: 8px;
+}
+.login-page .login-tabs {
+  border: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  background: var(--field-bg);
+  border-radius: 12px;
+}
+.login-page .login-tabs button {
+  margin: 0;
+  border: none;
+  padding: 10px 6px;
+  color: var(--secondary-ink);
+  min-height: 42px;
+}
+.login-page .login-tabs .active {
+  background: var(--surface);
+  box-shadow: 0 1px 4px #0001;
+  border-radius: 9px;
+  font-weight: 600;
+  color: var(--action-ink);
+}
+.login-card form input {
+  min-height: 46px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.login-card .code-input input {
+  letter-spacing: 0.15em;
+}
+.login-card form > .button {
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.login-card .inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.login-art .login-bubbles span + span {
+  background: var(--bubble-out);
+  color: var(--bubble-out-text);
+  border-radius: 14px 14px 2px 14px;
+  align-self: flex-end;
+}
+.workspace-pick {
+  width: min(100%, 540px);
+  max-height: 100dvh;
+  overflow: auto;
+}
+.workspace-pick .login-mark {
+  width: 60px;
+  height: 60px;
+  color: var(--action-ink);
+  background: var(--accent-soft);
+}
+.workspace-pick > .workspace-options:not(.login-mark) {
+  margin: 12px 0 24px;
+}
+.workspace-pick .workspace-choice {
+  padding: 16px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.workspace-pick .workspace-choice:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.workspace-pick .workspace-choice small {
+  color: var(--secondary-ink);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .live-app .page-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .live-app .page-heading h1 {
+    font-size: 19px;
+  }
+  .live-app .search-box .icon-button,
+  .live-app .modal-heading .icon-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .login-page .login-card {
+    padding: 20px;
+  }
+  .workspace-pick {
+    padding: 24px 16px;
+  }
+}
+
+/* Conversations, group drawer and composer. Keep the mobile action rail intact. */
+.live-app .chat-sidebar .workspace-caption {
+  color: var(--secondary-ink);
+  font-size: 12px;
+}
+.live-app .chat-list-tabs > button:not(.icon-button) {
+  min-height: 36px;
+  color: var(--secondary-ink);
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.live-app .conversation .avatar,
+.live-app .drawer-member .avatar {
+  border-radius: 50%;
+  flex: none;
+}
+.live-app .conversation .row-text strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.live-app .conversation .row-text > span,
+.live-app .conversation .row-meta small {
+  color: var(--secondary-ink);
+}
+.live-app .conversation .row-meta {
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.live-app .row-meta .count {
+  min-width: 20px;
+  border-radius: 20px;
+  padding-inline: 5px;
+  font-weight: 600;
+}
+.live-app .conversation:has(.count) .row-text strong {
+  font-weight: 700;
+}
+.live-app .row-meta .chat-work-status {
+  color: var(--link);
+  font-weight: 600;
+}
+.live-app .messages .message .bubble,
+.live-app .orca-message-row .bubble {
+  line-height: 1.65;
+  padding: 10px 14px;
+  border-radius: 4px 14px 14px 14px;
+}
+.live-app .messages .message.mine .bubble {
+  border-radius: 14px 4px 14px 14px;
+}
+.live-app .messages .message-meta {
+  font-size: 12px;
+  color: var(--secondary-ink);
+  margin-bottom: 5px;
+}
+.live-app .group-message-quote,
+.live-app .group-draft-quote,
+.live-app .group-handoff-status,
+.live-app .orca-queue-card,
+.live-app .result-message .bubble {
+  border-inline-start: 3px solid var(--action-ink);
+  padding-inline-start: 10px;
+}
+.live-app .group-time-divider {
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary-ink);
+}
+.live-app .result-monitor,
+.live-app .mobile-session-tools {
+  background: var(--surface-2);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--divider);
+}
+.live-app .new-chat-types,
+.live-app .orca-target-hint {
+  padding: 12px;
+  background: var(--accent-soft);
+  color: var(--action-ink);
+  border-radius: 12px;
+  line-height: 1.55;
+}
+.live-app .agent-picker .picker-row {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.live-app .chat-drawer {
+  background: var(--bg-panel);
+}
+.live-app .chat-drawer .drawer-section {
+  background: var(--surface);
+  margin: 10px;
+  border-radius: 12px;
+  padding: 14px;
+  border: 1px solid var(--divider);
+  scroll-margin-top: 64px;
+}
+.live-app .chat-drawer .drawer-section:focus {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+.live-app .drawer-section > h3 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.live-app .drawer-section > h3 .blue-text {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-radius: 9px;
+  color: var(--action-ink);
+  font-size: 13px;
+}
+.live-app .group-overview small {
+  display: block;
+  line-height: 1.6;
+  margin-top: 8px;
+  color: var(--secondary-ink);
+}
+.live-app .drawer-member + .drawer-member {
+  border-top: 1px solid var(--divider);
+}
+.live-app .drawer-member strong {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.live-app .drawer-member small {
+  color: var(--secondary-ink);
+}
+.live-app .group-jumps,
+.live-app .orca-bot-settings-links {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+  background: var(--field-bg);
+  border-radius: 10px;
+  padding: 4px;
+}
+.live-app .group-jumps {
+  margin: 8px 10px;
+}
+.live-app .group-jumps button,
+.live-app .orca-bot-settings-links .button {
+  flex: 1 0 auto;
+  border: 0;
+  background: var(--surface);
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 6px 9px;
+  font-size: 13px;
+  color: var(--action-ink);
+  justify-content: center;
+}
+.live-app .group-jumps button:hover,
+.live-app .orca-bot-settings-links .button:hover {
+  background: var(--accent-soft);
+}
+.live-app .group-settings-basic,
+.live-app .group-automation-option,
+.live-app .group-settings-more,
+.live-app .group-settings-links {
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+}
+.live-app .group-agent-option.is-selected,
+.live-app .group-mobile-member-entry {
+  background: var(--accent-soft);
+  border-radius: 10px;
+}
+.live-app .group-settings-body summary {
+  line-height: 1.5;
+  min-height: 36px;
+  padding-block: 6px;
+}
+.live-app .orca-new form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: var(--section-space);
+  gap: 16px;
+}
+.live-app .orca-dialog {
+  width: min(95vw, 660px);
+  background: var(--bg-panel);
+}
+.live-app .orca-settings-content {
+  padding: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.live-app .orca-settings-content fieldset {
+  padding: 14px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--divider);
+}
+.live-app .orca-settings-content legend {
+  background: var(--surface);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.live-app .orca-settings-content form + form {
+  border: 0;
+  padding: 0;
+}
+.live-app .orca-settings-content label {
+  min-width: 0;
+}
+.live-app .orca-settings-content .orca-unsaved {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--field-bg);
+}
+.live-app .orca-settings-content .orca-member-item {
+  background: var(--surface);
+  padding: 10px;
+  border-radius: 10px;
+}
+@media (min-width: 761px) {
+  .live-app .chat-main .chat-header {
+    background: var(--surface);
+    min-height: 72px;
+    padding-inline: 22px;
+  }
+  .live-app .chat-main .header-actions {
+    gap: 6px;
+  }
+  .live-app .chat-main .header-actions > .icon-button,
+  .live-app .group-record-menu > summary {
+    background: var(--field-bg);
+    border-radius: 10px;
+  }
+  .live-app .chat-main .messages {
+    padding-inline: clamp(16px, 2vw, 36px);
+  }
+  .live-app .chat-main .messages .message {
+    margin-block: 16px;
+  }
+  .live-app .chat-main .composer-wrap,
+  .live-app .orca-composer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .live-app .chat-main .composer-wrap:focus-within,
+  .live-app .orca-composer:focus-within {
+    box-shadow: inset 0 2px var(--accent);
+  }
+  .live-app .composer-tools .icon-button,
+  .live-app .orca-composer-toolbar .icon-button {
+    background: var(--surface-2);
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+  }
+  .live-app .group-send-options > summary {
+    padding: 6px 10px;
+    background: var(--accent-soft);
+    border-radius: 10px;
+    color: var(--action-ink);
+  }
+  .live-app #orca-bot-basic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .live-app #orca-bot-basic > :not(label),
+  .live-app #orca-bot-basic .orca-active-switch {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 760px) {
+  .live-app .chat-sidebar .search-row > .icon-button,
+  .live-app .chat-list-tabs .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .live-app .chat-list-tabs {
+    padding-inline: 10px;
+    gap: 3px;
+  }
+  .live-app .chat-list-tabs > button:not(.icon-button) {
+    min-height: 40px;
+    padding-inline: 8px;
+  }
+  .live-app .chat-main .composer:focus-within {
+    box-shadow: inset 0 2px var(--accent);
+  }
+  .live-app .group-jumps button,
+  .live-app .orca-bot-settings-links .button {
+    min-height: 44px;
+  }
+  .live-app .orca-settings-content fieldset > .button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Directories and workbench */
+.live-app .catalog-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.live-app .catalog-controls .search-box {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.live-app .status-filter {
+  width: auto;
+  max-width: 46%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.live-app .secondary .status-filter {
+  margin: 6px 12px;
+  max-width: calc(100% - 24px);
+}
+.live-app .agent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 500;
+  vertical-align: middle;
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 4px 7px;
+  background: var(--field-bg);
+  color: var(--secondary-ink);
+}
+.live-app .agent-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.live-app .agent-state:is([data-state="idle"], [data-state="online"]) {
+  color: var(--action-ink);
+  background: var(--accent-soft);
+}
+.live-app .agent-state:is([data-state="working"], [data-state="running"]) {
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 12%, var(--surface));
+}
+.live-app .agent-state:is([data-state="blocked"], [data-state="error"]) {
+  color: var(--danger-text);
+}
+.live-app .agent-list-row .agent-select {
+  gap: 10px;
+  padding: 12px 6px 12px 12px;
+}
+.live-app .agent-list-row .agent-select > .avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.live-app .agent-list-row .row-text strong {
+  font-size: 15px;
+  padding: 0;
+}
+.live-app .agent-list-row .row-text > span {
+  font-size: 12px;
+  color: var(--secondary-ink);
+}
+.live-app .agent-sidebar .agent-groups {
+  padding-inline: 10px;
+}
+.live-app .agent-profile .page-heading,
+.live-app .runtime-page .page-heading {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: var(--section-space);
+  border: 1px solid var(--border);
+}
+.live-app .agent-profile .page-heading .grow {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.live-app .live-detail-grid .detail-pairs {
+  gap: 14px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.live-app .live-detail-grid .detail-pairs dt {
+  color: var(--secondary-ink);
+}
+.live-app .binding-row {
+  padding: 10px;
+  border-bottom: 1px solid var(--divider);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.live-app .binding-row strong {
+  overflow-wrap: anywhere;
+}
+.live-app .agent-profile-editor .check,
+.live-app .issue-editor > .checkbox-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--accent-soft);
+  color: var(--action-ink);
+  padding: 12px;
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.live-app .agent-profile-editor .modal-actions,
+.live-app .modal form > .modal-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--divider);
+  z-index: 1;
+}
+.live-app .runtime-sidebar .runtime-row {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+}
+.live-app .runtime-name {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.live-app .runtime-name small {
+  display: block;
+  color: var(--secondary-ink);
+  margin-top: 4px;
+}
+.live-app .live-tool-card,
+.live-app .live-project-card,
+.live-app .live-automation-card {
+  border-radius: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.live-app
+  :is(
+    .live-tool-card,
+    .live-project-card,
+    .runtime-row,
+    .agent-list-row
+  ):hover {
+  border-color: var(--accent-border);
+}
+.live-app .live-tool-card strong {
+  font-size: 16px;
+  margin-right: 8px;
+  overflow-wrap: anywhere;
+}
+.live-app .live-tool-card p,
+.live-app .live-project-card p,
+.live-app .live-automation-card p {
+  color: var(--secondary-ink);
+  line-height: 1.55;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.live-app .live-project-card .project-progress {
+  height: 7px;
+  background: var(--field-bg);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.live-app .live-project-card h2,
+.live-app .live-automation-card h2 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.live-app .live-automation-card .automation-facts {
+  display: flex;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+  padding: 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--secondary-ink);
+}
+.live-app .live-automation-card > .button {
+  color: var(--action-ink);
+  background: var(--accent-soft);
+  border: 0;
+}
+.live-app .issue-live-toolbar,
+.live-app .issue-property-grid {
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  gap: 12px;
+}
+.live-app .reset-issue-filters {
+  margin-bottom: 12px;
+}
+.live-app .live-issue-table th {
+  background: var(--field-bg);
+  color: var(--secondary-ink);
+}
+.live-app .live-issue-table td {
+  padding-block: 16px;
+}
+.live-app .live-issue-table td small {
+  color: var(--link);
+  font-variant-numeric: tabular-nums;
+}
+.live-app .issue-description {
+  line-height: 1.7;
+  margin: 16px 0;
+}
+.live-app .issue-comment {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+@media (max-width: 760px) {
+  .live-app .agent-sidebar .agent-mobile-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 4px 10px;
+  }
+  .live-app .agent-mobile-shortcuts > button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 4px;
+    border-radius: 10px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  .live-app .agent-mobile-shortcuts > button svg:first-child {
+    color: var(--action-ink);
+  }
+  .live-app .agent-mobile-shortcuts > button svg:last-child {
+    display: none;
+  }
+  .live-app .agent-mobile-shortcuts > select {
+    grid-column: 1/-1;
+  }
+  .live-app .status-filter {
+    min-height: 44px;
+  }
+  .live-app .live-project-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px;
+    align-items: start;
+  }
+  .live-app .live-project-card .grow {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  .live-app .live-project-card > svg:last-child {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .live-app .issue-live-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .live-app .issue-live-toolbar > * {
+    min-width: 0;
+    width: 100%;
+  }
+  .live-app .issue-live-toolbar .live-tabs button {
+    white-space: normal;
+    min-height: 44px;
+  }
+  .live-app .live-automation-card .automation-facts {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Files and attachments */
+.live-app .runtime-files-tree {
+  padding: 8px;
+  background: var(--bg-panel);
+}
+.live-app .runtime-files-entry {
+  border-radius: 9px;
+  min-height: 44px;
+  gap: 9px;
+  font-size: 14px;
+}
+.live-app .runtime-files-entry[aria-expanded] {
+  font-weight: 600;
+}
+.live-app .runtime-files-entry[aria-expanded] > svg:nth-child(2) {
+  color: var(--link);
+  fill: color-mix(in srgb, var(--link) 14%, transparent);
+}
+.live-app .runtime-files-entry[aria-current="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--action-ink);
+  font-weight: 600;
+}
+.live-app .runtime-files-entry small {
+  font-size: 12px;
+  color: var(--secondary-ink);
+  font-variant-numeric: tabular-nums;
+}
+.live-app .runtime-files-list .runtime-files-list {
+  border-inline-start: 1px solid var(--border-strong);
+  margin-left: 10px;
+}
+.live-app .runtime-files-preview-bar {
+  min-height: 60px;
+  flex: none;
+  background: var(--surface-2);
+}
+.live-app .runtime-files-preview-bar .file-location {
+  display: grid;
+  color: var(--text);
+  gap: 3px;
+}
+.live-app .file-location > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.live-app .file-location small {
+  font-size: 12px;
+  color: var(--secondary-ink);
+}
+.live-app .runtime-files-back {
+  min-height: 44px;
+  color: var(--action-ink);
+  font-weight: 600;
+}
+.live-app .runtime-files-error {
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.live-app .runtime-files-markdown,
+.live-app .markdown-preview {
+  line-height: 1.75;
+  font-size: 15px;
+  padding-inline: clamp(14px, 3vw, 42px);
+}
+.live-app .attachment-item .file-card {
+  padding: 12px;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.live-app .attachment-reader.wide {
+  width: min(1040px, 96vw);
+  max-height: 94dvh;
+}
+.live-app .attachment-reader .file-preview-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface-2);
+  padding: 10px;
+  border-radius: 10px;
+}
+.live-app .remote-desktop-form {
+  background: var(--surface-2);
+  padding: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.live-app .remote-desktop-options summary,
+.live-app .remote-desktop-credentials summary {
+  min-height: 38px;
+  padding-block: 8px;
+}
+/* Analytics */
+.live-app .statistics-page .page-heading {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.live-app .usage-period,
+.live-app .quota-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary-ink);
+  font-size: 14px;
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.live-app .usage-live-metrics .card,
+.live-app .quota-summary > div {
+  padding: 16px;
+  gap: 8px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.live-app .usage-live-metrics .card:first-child,
+.live-app .quota-summary > div:first-child {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+.live-app .usage-live-metrics strong,
+.live-app .quota-summary strong,
+.live-app .quota-money {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.live-app .usage-live-metrics .card small,
+.live-app .usage-live-metrics .card > span {
+  font-size: 13px;
+  color: var(--secondary-ink);
+}
+/* Keep the peak target stationary when a bar loses focus on pointerdown. */
+.live-app .usage-chart-caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  font-size: 13px;
+  color: var(--secondary-ink);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.live-app .usage-chart-caption > span:first-child:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--link);
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.live-app .usage-peak {
+  background: var(--accent-soft);
+  padding: 7px 10px;
+  color: var(--action-ink);
+  border-radius: 9px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.live-app .usage-chart-caption [role="status"] {
+  grid-column: 1 / -1;
+  min-height: 1.5em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.live-app .native-token-bar > span {
+  background: var(--link);
+  border-radius: 5px 5px 0 0;
+  width: min(75%, 26px);
+}
+.live-app .native-token-bar[data-selected] > span {
+  background: var(--action-ink);
+}
+.live-app .native-token-bar > small {
+  transform: none;
+  font-size: 11px;
+  color: var(--secondary-ink);
+  font-variant-numeric: tabular-nums;
+}
+.live-app .quota-filter {
+  min-height: 44px;
+  cursor: pointer;
+}
+.live-app .quota-filter input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--action-ink);
+}
+.live-app .quota-provider-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.live-app .quota-window {
+  background: var(--surface-2);
+  padding: 14px;
+  border-radius: 12px;
+}
+.live-app .quota-reset,
+.live-app .quota-absolute {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary-ink);
+}
+@media (max-width: 760px) {
+  .live-app .usage-live-metrics .card {
+    padding: 12px;
+    gap: 6px;
+  }
+  .live-app .statistics-page .usage-chart-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 116px;
+  }
+  .live-app .usage-peak {
+    min-height: 44px;
+  }
+  .live-app .usage-chart-layout {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .live-app .usage-chart-caption [role="status"] {
+    min-height: 40px;
+  }
+  .live-app .statistics-page .card-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .live-app .statistics-page .card-heading .live-tabs button {
+    min-height: 40px;
+    padding-inline: 9px;
+  }
+}
+
+.live-app .menu-sidebar .menu-item[aria-current] {
+  background: var(--accent-soft);
+  color: var(--action-ink);
+  font-weight: 600;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.live-app .tool-editor textarea {
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+  padding: 14px;
+}
+.live-app .tool-editor small {
+  color: var(--secondary-ink);
+  line-height: 1.6;
+}
+.live-app .automation-detail .detail-pairs,
+.live-app .automation-detail .record-row {
+  padding: 12px;
+  gap: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  margin-block: 14px;
+}
+.live-app .automation-detail .record-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.live-app .automation-detail h3 {
+  font-size: 15px;
+  margin-top: 20px;
+}
+.live-app .group-resources-editor .resource-field-grid,
+.live-app .group-automations-editor .automation-editor-actions {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  gap: 10px;
+}
+.live-app .group-record-popover button,
+.live-app .group-send-options-panel select {
+  min-height: 40px;
+}
+.live-app .group-history-setting,
+.live-app .automation-delivery-toggle {
+  line-height: 1.55;
+}
+.live-app .orca-message {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.live-app .orca-message-meta {
+  color: var(--secondary-ink);
+  font-size: 12px;
+}
+.live-app .orca-queue-actions {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.live-app .orca-queue-card small {
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary-ink);
+}
+.live-app .orca-new .orca-bot-choice {
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--surface-2);
+}
+.live-app .orca-new .orca-bot-choice:has(:checked) {
+  background: var(--accent-soft);
+}
+.live-app .action-list > .button {
+  min-height: 44px;
+  border-radius: 10px;
+  gap: 12px;
+}
+.live-app .action-list > .button svg {
+  color: var(--link);
+}
+.live-app .emoji-grid button,
+.live-app .group-emoji-grid button {
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.live-app .group-quote-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 4px;
+  width: fit-content;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 15px;
+  font-size: 13px;
+  color: var(--chat-accent);
+}
+.live-app :is(.mine, .orca-user) .group-quote-action {
+  margin-left: auto;
+}
+.live-app .orca-message .group-quote-action {
+  color: inherit;
+}
+.live-app .group-quote-action:is(:hover, :focus-visible, [data-ready]) {
+  background: var(--accent-soft);
+  color: var(--action-ink);
+}
+@media (pointer: coarse) {
+  .live-app .group-quote-action {
+    min-height: 44px;
+  }
+}
+.live-app .inline-mention-picker [role="option"] {
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .live-app .menu-sidebar .menu-item[aria-current] {
+    box-shadow: inset 0 -3px var(--accent);
+  }
+  .live-app.module-files .mobile-page-header {
+    display: none;
+  }
+  .live-app .issue-live-toolbar .search-box {
+    max-width: none;
+  }
+  .live-app .issue-live-toolbar .search-box input {
+    min-width: 0;
+  }
+  .live-app .issue-table-scroll:has(.issues-list) {
+    border: 0;
+  }
+  .live-app .issues-list,
+  .live-app .issues-list tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .live-app .issues-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .live-app .issues-list tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    padding: 12px;
+  }
+  .live-app .issues-list td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .live-app .issues-list td:first-child button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .live-app .issues-list td strong {
+    font-size: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .live-app .issues-list td:last-child {
+    grid-column: 1/-1;
+  }
+  .live-app .issues-list td[data-label]:before {
+    content: attr(data-label);
+    margin-right: 6px;
+    color: var(--secondary-ink);
+  }
+  .live-app .live-module-page:has(> .live-detail-grid) > .page-heading h1 {
+    flex-basis: 100%;
+  }
+  .live-app .page-heading > h1:has(+ .grow + .button + .button) {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .live-app
+    .runtime-files-panel:has(.show-preview)
+    > :is(.runtime-files-agent, .runtime-files-toolbar, .runtime-files-root) {
+    display: none;
+  }
+  .live-app .runtime-files-preview-bar {
+    padding: 6px 10px;
+  }
+  .live-app .runtime-files-preview-meta {
+    padding: 6px 12px;
+  }
+  .live-app .runtime-files-tabs button {
+    min-height: 38px;
+  }
+}
+
+.live-app .orca-new .orca-bot-instructions label,
+.live-app .orca-model-dialog label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.live-app .orca-model-dialog select {
+  min-height: 44px;
+}
+.live-app .orca-model-dialog label + label {
+  margin-top: 16px;
+}
+.live-app .orca-new .orca-bot-instructions textarea {
+  width: 100%;
+}
+.live-app .orca-goal-banner {
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--action-ink);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.live-app .group-agent-choice input[type="checkbox"] {
+  accent-color: var(--action-ink);
+}
+.live-app .project-account-sidebar .conversation {
+  min-height: 72px;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 4px;
+}
+.live-app .project-account-sidebar .conversation.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+/* Keep machine controls visible while long provider lists scroll. */
+.live-app .runtime-sidebar > .search-box {
+  margin: 0 0 6px;
+  flex: none;
+}
+.live-app .runtime-sidebar > .status-filter {
+  width: 100%;
+  max-width: 100%;
+  flex: none;
+  margin: 0;
+}
+.live-app .machine-list-tools,
+.live-app .machine-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.live-app .machine-list-tools {
+  justify-content: space-between;
+  padding-inline: 6px;
+  font-size: 13px;
+  color: var(--secondary-ink);
+}
+.live-app .machine-list-tools button {
+  color: var(--action-ink);
+  min-height: 44px;
+  font-weight: 600;
+}
+.live-app .runtime-machines {
+  scroll-padding-top: 56px;
+}
+.live-app .runtime-machine {
+  border-top: 1px solid var(--divider);
+}
+.live-app .machine-toggle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  text-align: left;
+  padding: 12px 8px;
+  background: var(--bg-panel);
+  font-size: 15px;
+}
+.live-app .machine-toggle strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.live-app .machine-toggle svg,
+.live-app .machine-toggle span {
+  flex: none;
+  color: var(--secondary-ink);
+}
+.live-app .machine-toggle span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--field-bg);
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+.live-app .machine-toggle span[data-online="true"] {
+  background: var(--accent-soft);
+  color: var(--action-ink);
+}
+.live-app .machine-toggle:is(:hover, [data-selected="true"]) strong {
+  color: var(--action-ink);
+}
+.live-app .runtime-machines .runtime-row {
+  height: auto;
+  font-size: 15px;
+}
+.live-app .runtime-machines .runtime-name small {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .live-app .runtime-sidebar > .search-box {
+    height: 44px;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .live-app .runtime-sidebar > .search-box input {
+    font-size: 16px;
+  }
+  .live-app .runtime-sidebar > .search-box svg {
+    width: 16px;
+    height: 16px;
+  }
+}

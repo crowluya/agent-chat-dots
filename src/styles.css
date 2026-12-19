@@ -659,6 +659,11 @@ textarea {
   height: 80px;
   border-radius: var(--r-xl);
 }
+.live-app .avatar.identity-avatar,
+.avatar.orca-avatar {
+  border-radius: 50%;
+  overflow: hidden;
+}
 .avatar.blue {
   background: linear-gradient(145deg, var(--field-bg), #bfe5ff);
   color: #0675ff;
@@ -4640,14 +4645,14 @@ details[open] > summary:before {
     font-size: 11px;
     max-width: 200px;
   }
-  .header-actions {
+  :where(.chat-header) > .header-actions {
     margin-left: auto;
     gap: 0;
   }
-  .header-actions > .icon-button {
+  :where(.chat-header) > .header-actions > .icon-button {
     display: none;
   }
-  .header-actions .button {
+  :where(.chat-header) > .header-actions .button {
     font-size: 0;
     padding: 5px;
     gap: 0;
@@ -5508,18 +5513,18 @@ details[open] > summary:before {
     max-width: 160px;
     white-space: normal;
   }
-  .header-actions {
+  :where(.chat-header) > .header-actions {
     position: absolute;
     top: 12px;
     right: 6px;
   }
-  .header-actions .button {
+  :where(.chat-header) > .header-actions .button {
     width: 24px;
     height: 24px;
     min-height: 24px;
     padding: 3px;
   }
-  .header-actions .button svg {
+  :where(.chat-header) > .header-actions .button svg {
     width: 15px;
   }
   .with-drawer .chat-header > .avatar {
@@ -6670,8 +6675,42 @@ details[open] > summary:before {
 }
 
 .orca-new {
+  width: 100%;
   max-width: 42rem;
   margin: 0 auto;
+  overflow-y: auto;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+.orca-new :is(form, label, fieldset, select) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orca-new .header-actions,
+.empty .header-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.empty .header-actions {
+  margin-inline: auto;
+  justify-content: center;
+}
+.orca-target-hint {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .orca-new :is(.button, .orca-bot-choice, select),
+  .empty .header-actions .button {
+    min-height: 44px;
+  }
+  .orca-new form > .header-actions {
+    margin-inline: 0;
+  }
+  .orca-new form > .header-actions .button {
+    flex: 1;
+  }
 }
 .orca-new form,
 .orca-new form > label {
@@ -7172,7 +7211,7 @@ details[open] > summary:before {
 
 .orca-header-title { min-width: 0; flex: 1; }
 .orca-header-title h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.orca-avatar { overflow: hidden; flex: none; }
+.orca-avatar { flex: none; }
 .orca-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .orca-avatar-stack { display: inline-flex; align-items: center; isolation: isolate; flex: none; padding: 0 2px; }
 .orca-avatar-stack > .avatar {
@@ -7240,13 +7279,20 @@ details[open] > summary:before {
 .orca-settings-content textarea { resize: vertical; }
 .orca-bot-settings-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .orca-bot-activity { display: grid; gap: 14px; }
-.orca-bot-activity fieldset { scroll-margin-top: 70px; }
+.orca-settings-content fieldset[id] { scroll-margin-top: 76px; }
+.orca-settings-content .orca-unsaved { color: var(--link); font-weight: 600; }
+.orca-settings-content [role="alert"] { color: var(--danger-text); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .orca-dialog .button,
+  .orca-settings-content :is(.orca-active-switch, select) { min-height: 44px; }
+  .orca-settings-content fieldset[id] { scroll-margin-top: 86px; }
+}
 .orca-bot-activity fieldset + fieldset {
   border-top: 1px solid var(--border);
   padding-top: 14px;
 }
 .orca-bot-activity fieldset + fieldset legend { float: left; margin-bottom: 10px; }
-.orca-bot-activity legend {
+.orca-settings-content legend {
   padding: 0;
   font-size: 14px;
   font-weight: 700;

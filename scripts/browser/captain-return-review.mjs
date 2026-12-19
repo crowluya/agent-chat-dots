@@ -36,7 +36,7 @@ export async function reviewCaptainReturn(page) {
   await page.waitForFunction(() =>
     document
       .querySelector(".group-handoff-status")
-      ?.textContent.includes("Mika · Replying"),
+      ?.textContent.includes("Mira · Replying"),
   );
   const calls = (await state()).calls;
   check(
@@ -58,7 +58,7 @@ export async function reviewCaptainReturn(page) {
   await page.waitForFunction(() =>
     document
       .querySelector(".group-handoff-status")
-      ?.textContent.includes("Mika · Replying"),
+      ?.textContent.includes("Mira · Replying"),
   );
   check(
     "refresh never repeats an accepted captain continuation",
@@ -68,7 +68,7 @@ export async function reviewCaptainReturn(page) {
   await page.waitForFunction(() =>
     document
       .querySelector(".group-handoff-status")
-      ?.textContent.includes("Mika · Replied"),
+      ?.textContent.includes("Mira · Replied"),
   );
   check(
     "a completed captain reply has no continuation control",

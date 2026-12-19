@@ -1,4 +1,4 @@
-# Agent Chat Sol 部署指南
+# Agent Chat Dots 部署指南
 
 ## 原生托管
 

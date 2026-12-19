@@ -1,3 +1,4 @@
+import { ComposerMore } from "./chat-controls";
 import {
   useEffect,
   useEffectEvent,
@@ -22,6 +23,8 @@ import {
   useChatCompletion,
   type CompletionContext,
 } from "./use-chat-completion";
+import type { ChatInputHistory } from "./chat-input-history";
+import { useChatInputHistory } from "./use-chat-input-history";
 
 export type OrcaQueueAction =
   "queue-send" | "queue-remove" | "queue-resume" | "queue-move";
@@ -29,6 +32,7 @@ export type OrcaQueueAction =
 export function OrcaComposer({
   workspace,
   completionContext,
+  inputHistory,
   draft,
   room,
   disabled,
@@ -39,6 +43,7 @@ export function OrcaComposer({
   goalBusy,
   goalControl,
   goalBanner,
+  quoteCard,
   editing,
   fileProgress,
   model,
@@ -57,6 +62,7 @@ export function OrcaComposer({
 }: {
   workspace: string;
   completionContext?: CompletionContext;
+  inputHistory?: ChatInputHistory;
   draft: OrcaDraft;
   room?: OrcaRoomSnapshot;
   disabled: boolean;
@@ -67,6 +73,7 @@ export function OrcaComposer({
   goalBusy: boolean;
   goalControl?: ReactNode;
   goalBanner?: ReactNode;
+  quoteCard?: ReactNode;
   editing?: string;
   fileProgress?: { name: string; percent: number };
   model?: ReactNode;
@@ -134,9 +141,15 @@ export function OrcaComposer({
   const goalInput =
     goalMode ||
     (!editing &&
+      !draft.quote &&
       room?.goalRevision !== undefined &&
       Boolean(orcaGoalCommand(draft.text)));
   const canAdd = canAttach && !goalInput && !readOnly && !fileProgress;
+  const history = useChatInputHistory(
+    disabled || readOnly || sending || fileProgress || editing || goalMode
+      ? undefined
+      : inputHistory,
+  );
   const queue = room?.queued || [];
   const steer = room?.queueSupported && room.working;
   const reorder =
@@ -255,6 +268,7 @@ export function OrcaComposer({
   function insert(text: string, start: number, end: number) {
     const final = draft.text.slice(0, start) + text + draft.text.slice(end);
     if (final.length > 18000) return;
+    history.reset();
     editor.current?.focus();
     if (final === draft.text) {
       editor.current?.setSelectionRange(
@@ -289,6 +303,7 @@ export function OrcaComposer({
 
   function send(delivery: "queue" | "steer") {
     if (!canSend) return;
+    history.reset();
     setMention(undefined);
     if (editing) onSaveEdit();
     else onSend(delivery);
@@ -525,6 +540,7 @@ export function OrcaComposer({
         </div>
       )}
       {goalBanner}
+      {quoteCard}
       {issue && (
         <p className="orca-composer-feedback" role="alert">
           {issue}
@@ -623,6 +639,7 @@ export function OrcaComposer({
             onSelect={(event) => updateCaret(event.currentTarget)}
             onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
             onChange={(event) => {
+              history.reset();
               updateCaret(event.currentTarget);
               onChange(event.target.value);
               readMention(event.target.value, event.target.selectionStart);
@@ -642,6 +659,7 @@ export function OrcaComposer({
               updateCaret(event.currentTarget);
             }}
             onBlur={() => {
+              history.reset();
               composing.current = false;
               setFocused(false);
               setIme(false);
@@ -676,6 +694,21 @@ export function OrcaComposer({
                 ) {
                   event.preventDefault();
                   selectBot(choices[slot]);
+                  return;
+                }
+              }
+              if (
+                event.currentTarget.selectionStart === 0 &&
+                event.currentTarget.selectionEnd === 0
+              ) {
+                const recalled = history.move(event, draft.text);
+                if (recalled !== undefined) {
+                  completion.dismiss();
+                  setMention(undefined);
+                  if (recalled !== draft.text) {
+                    nextCaret.current = 0;
+                    onChange(recalled);
+                  }
                   return;
                 }
               }
@@ -775,16 +808,7 @@ export function OrcaComposer({
                   event.target.value = "";
                 }}
               />
-              <button
-                className="icon-button orca-attach-button"
-                type="button"
-                title={t("添加附件")}
-                aria-label={t("添加附件")}
-                disabled={!canAdd}
-                onClick={() => fileInput.current?.click()}
-              >
-                <Icon name="paperclip" />
-              </button>
+              <ComposerMore input={fileInput} disabled={!canAdd} />
             </>
           )}
           {members.length > 0 && (
@@ -839,7 +863,7 @@ export function OrcaComposer({
               <span>{t("停止")}</span>
             </button>
           )}
-          <button className="button primary" type="submit" disabled={!canSend}>
+          <button className="button primary" type="submit" data-empty={!draft.text.trim() && !draft.files?.length && !editing && !sending && !goalMode && !awaiting} disabled={!canSend}>
             <Icon name="send" size={16} />
             {t(
               goalBusy

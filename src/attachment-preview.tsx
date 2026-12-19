@@ -1,3 +1,4 @@
+import { useGallery } from "./chat-controls";
 import { usePreviewReading, useReadingScroll } from "./use-preview-reading";
 import { HTMLReadingPreview } from "./html-reading-preview";
 import { reportUnauthorized } from "./auth-loss.ts";
@@ -203,13 +204,17 @@ export function AttachmentCard({
   ctx,
   onOpen,
   inline = false,
+  showFileType = false,
 }: {
   file: Attachment;
   ctx: AttachmentContext;
   onOpen: (file: Attachment) => void;
   inline?: boolean;
+  showFileType?: boolean;
 }) {
   const kind = previewKind(file);
+  const extension =
+    showFileType && /\.([a-z0-9]{1,10})$/i.exec(file.filename)?.[1];
   const isImage = kind === "image";
   const [hover, setHover] = useState(false);
   const [decodeError, setDecodeError] = useState(false);
@@ -281,6 +286,7 @@ export function AttachmentCard({
             <span>
               <strong>{file.filename}</strong>
               <small>
+                {extension && extension.toUpperCase() + " · "}
                 {bytes(file.size_bytes)} ·{" "}
                 {kind === "video"
                   ? translate("播放视频")
@@ -308,6 +314,8 @@ export function AttachmentCard({
   );
 }
 type FilePreviewProps = {
+  gallery?: Attachment[];
+  onNavigate?: (file: Attachment) => void;
   file: Attachment;
   ctx: PreviewContext;
   onClose: () => void;
@@ -331,16 +339,8 @@ export function FilePreview(props: FilePreviewProps) {
   );
 }
 function RememberedFilePreview({
-  file,
-  ctx,
-  onClose,
-  renderMarkdown,
-}: {
-  file: Attachment;
-  ctx: PreviewContext;
-  onClose: () => void;
-  renderMarkdown?: (text: string) => ReactNode;
-}) {
+  file, ctx, onClose, renderMarkdown, gallery, onNavigate,
+}: FilePreviewProps) {
   const kind = previewKind(file);
   const reading = usePreviewReading(
     ctx.management.client.context,
@@ -356,6 +356,7 @@ function RememberedFilePreview({
   const text = kind === "html" || kind === "markdown" || kind === "text";
   const tooLarge = text && file.size_bytes > MANUAL_PREVIEW_BYTES;
   const [zoom, setZoom] = useState(reading.initial.originalSize);
+  const slider = useGallery(gallery?.filter(f => previewKind(f) === "image") || [], file.id, zoom, onNavigate);
   const data = useFile(
     file,
     ctx.workspace.id,
@@ -398,7 +399,13 @@ function RememberedFilePreview({
   // Native dialog is a top-layer overlay, leaving the message scroller mounted
   // and stationary. Focus restoration uses preventScroll in Modal.
   return (
-    <Modal title={file.filename} onClose={onClose} wide>
+    <Modal
+      className={kind === "image" ? "attachment-reader chat-image-reader" : "attachment-reader"}
+      title={file.filename}
+      onClose={onClose}
+      wide
+    >
+      {slider.controls}
       <div className="file-preview-meta">
         <small>
           {file.content_type} · {bytes(file.size_bytes)}
@@ -480,6 +487,7 @@ function RememberedFilePreview({
         </div>
       ) : kind === "image" && previewImage && !decodeError ? (
         <div
+          {...slider.gestures}
           ref={imageScroll}
           className={`image-preview-canvas ${zoom ? "original-size" : ""}`}
         >
@@ -525,6 +533,7 @@ function RememberedFilePreview({
         </div>
       ) : kind === "image" ? (
         <div
+          {...slider.gestures}
           ref={imageScroll}
           className={`image-preview-canvas ${zoom ? "original-size" : ""}`}
         >

@@ -248,7 +248,7 @@ export async function handle(req, res, url, { get, json, emit }) {
         {
           id: "handoff-turn",
           task_id: task,
-          agent_id: "ee8f7474-7406-4178-b8bc-5085f62f9ec2",
+          agent_id: "dec00000-0000-4000-8000-000000000000",
           state: "running",
           content: "handoff-group-run",
           created_at: new Date().toISOString(),

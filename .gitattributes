@@ -10,3 +10,4 @@
 /docs/* export-ignore
 /docs/deployment.md -export-ignore
 /scripts/verify-chat-api.mjs export-ignore
+/docs/images -export-ignore

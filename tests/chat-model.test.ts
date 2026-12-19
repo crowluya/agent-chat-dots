@@ -41,6 +41,17 @@ const group: Group = {
   created_at: "2026-10-19T00:00:00Z",
   updated_at: "2026-10-19T00:00:00Z",
 };
+test("empty group previews count Orca members alongside Multica agents", () => {
+  const mixed: Group = {
+    ...group,
+    members: [
+      { key: "a", native_id: "a", source: "multica" },
+      { key: "orca:bot:b", native_id: "b", source: "orca" },
+    ],
+  };
+  assert.match(conversationActivities([], [mixed], [])[0].summary, /2/);
+  assert.match(conversationActivities([], [group], [])[0].summary, /1/);
+});
 test("unified activity uses real latest lane messages and unread sums without duplicating lanes", () => {
   const a = session("lane1", "2026-10-19T00:02:00Z", 2),
     b = session("lane2", "2026-10-19T00:03:00Z", 3),

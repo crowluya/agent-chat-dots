@@ -11,6 +11,7 @@ import { RuntimeProviderIcon } from "./runtime-provider-icon";
 import {
   quotaDate,
   quotaSummary,
+  needsAttention,
   remainingPercent,
   resetCountdown,
   type ProviderQuota,
@@ -372,6 +373,7 @@ export function QuotaPage({ ctx }: { ctx: AppContext }) {
     );
     return () => clearTimeout(timer);
   }, [data, busy, error, load]);
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const summary = quotaSummary(data?.providers || [], now);
   return (
     <section className="quota-page live-module-page page-pad" aria-busy={busy}>
@@ -435,10 +437,25 @@ export function QuotaPage({ ctx }: { ctx: AppContext }) {
               <p>{translate("用量 ≥80%、不可用或同步异常")}</p>
             </div>
           </div>
+          <label className="quota-filter">
+            <input
+              type="checkbox"
+              checked={attentionOnly}
+              onChange={(e) => setAttentionOnly(e.target.checked)}
+            />
+            {translate("仅看需要关注的账户")} ({summary.attention})
+          </label>
+          {attentionOnly && !summary.attention && (
+            <p className="list-empty" role="status">
+              {translate("没有匹配结果")}
+            </p>
+          )}
           <div className="quota-provider-list">
-            {data.providers.map((item) => (
-              <ProviderCard key={item.provider} item={item} now={now} />
-            ))}
+            {data.providers
+              .filter((p) => !attentionOnly || needsAttention(p))
+              .map((item) => (
+                <ProviderCard key={item.provider} item={item} now={now} />
+              ))}
           </div>
           <details className="quota-help">
             <summary>{translate("额度与同步说明")}</summary>

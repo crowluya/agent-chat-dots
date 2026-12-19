@@ -178,8 +178,12 @@ export function Avatar({
   size?: string;
   name?: string;
 }) {
+  const identity = name !== undefined || icon === "users";
   return (
-    <span className={`avatar ${color} ${size}`} aria-hidden="true">
+    <span
+      className={`avatar ${color} ${size}${identity ? " identity-avatar" : ""}`}
+      aria-hidden="true"
+    >
       {name ? (
         name.slice(0, 1)
       ) : icon === "bot" ? (
@@ -271,6 +275,17 @@ export function SearchBox({
       <Icon name="search" size={19} />
       <input
         aria-label={label || placeholder}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            value &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            onChange("");
+          }
+        }}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}

@@ -1,4 +1,7 @@
+import { StatusFilter } from "./status-filter";
+import { filterMachines, runtimeMachines } from "./runtime-machines";
 import { RuntimeProviderIcon } from "./runtime-provider-icon";
+import { AgentSourcePicker, OrcaAgents } from "./orca-agents";
 import { AgentsModule } from "./management-agents";
 import { ProjectsModule } from "./management-projects";
 import {
@@ -170,6 +173,7 @@ function Menu({
       <h1>{title}</h1>
       {items.map(([label, icon, target]) => (
         <button
+          aria-current={path.startsWith(target) ? "page" : undefined}
           className={`menu-item ${path.startsWith(target) ? "active" : ""}`}
           key={target}
           onClick={() => ctx.go(target)}
@@ -182,8 +186,36 @@ function Menu({
   );
 }
 
-export function LiveModules({ ctx, path }: { ctx: AppContext; path: string }) {
+export type UsageFilterMemory = {
+  current?: {
+    tokenUnit: TokenUnit;
+    preset: string;
+    period: string;
+    search: string;
+    customStart: string;
+    customEnd: string;
+  };
+};
+
+export function LiveModules({
+  ctx,
+  path,
+  usageFilters,
+}: {
+  ctx: AppContext;
+  path: string;
+  usageFilters: UsageFilterMemory;
+}) {
   const parts = path.split("?")[0].split("/").filter(Boolean);
+  if (parts[0] === "agents" && parts[1] === "orca") {
+    return can(ctx.management.capabilities, "extensions.multica") ? (
+      <OrcaAgents
+        key={JSON.stringify(ctx.management.client.context)}
+        ctx={ctx}
+        selected={parts[2]}
+      />
+    ) : <AgentsModule ctx={ctx} config={false} />;
+  }
   if (parts[0] === "agents")
     return (
       <AgentsModule
@@ -193,6 +225,7 @@ export function LiveModules({ ctx, path }: { ctx: AppContext; path: string }) {
         slots={
           can(ctx.management.capabilities, "extensions.multica")
             ? {
+                sourcePicker: <AgentSourcePicker ctx={ctx} />,
                 avatar: (agent, size) => (
                   <AgentAvatar
                     agent={ctx.agents.find((a) => a.id === agent.id)}
@@ -311,7 +344,7 @@ export function LiveModules({ ctx, path }: { ctx: AppContext; path: string }) {
           {parts[1] !== "usage" ? (
             <QuotaPage ctx={ctx} key={`${ctx.user.id}:${ctx.workspace.id}`} />
           ) : (
-            <Statistics ctx={ctx} />
+            <Statistics ctx={ctx} filters={usageFilters} />
           )}
         </main>
       </>
@@ -359,6 +392,11 @@ function ToolsModule({
     [creating, setCreating] = useState(false),
     [request, setRequest] = useState(false),
     [busy, setBusy] = useState(false);
+  const results = library.data.filter((x) =>
+    `${x.name} ${x.description || ""} ${x.transport || ""}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   const item = skill ? detail.data : library.data.find((x) => x.id === id);
   return (
     <section className="live-module-page page-pad">
@@ -395,44 +433,47 @@ function ToolsModule({
               }
             />
             <h2 className="section-title">
-              {translate("全部")}
-              {skill ? translate("技能") : translate("服务")}（
-              {library.data.length}）
+              {search
+                ? translate("匹配结果（")
+                : translate("全部") +
+                  (skill ? translate("技能") : translate("服务")) +
+                  "（"}
+              {results.length}）
             </h2>
             <div className="tool-live-grid">
-              {library.data
-                .filter((x) =>
-                  `${x.name} ${x.description || ""}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
-                .map((x) => (
-                  <button
-                    className="live-tool-card"
-                    key={x.id}
-                    onClick={() => ctx.go(`/tools/${kind}/${x.id}`)}
-                  >
-                    <Avatar icon={skill ? "layers" : "box"} color="blue" />
-                    <span>
-                      <strong>{x.name}</strong>
-                      <p>
-                        {x.description ||
-                          (x.transport
-                            ? translate("{0} · 已配置", [x.transport])
-                            : translate("工作区技能"))}
-                      </p>
-                      <small>
-                        {x.updated_at
-                          ? translate("更新于 {0}", [
-                              dateLabel(x.updated_at, true),
-                            ])
-                          : ""}
-                      </small>
-                    </span>
-                    <Icon name="right" />
-                  </button>
-                ))}
+              {results.map((x) => (
+                <button
+                  className="live-tool-card"
+                  key={x.id}
+                  onClick={() => ctx.go(`/tools/${kind}/${x.id}`)}
+                >
+                  <Avatar icon={skill ? "layers" : "box"} color="blue" />
+                  <span>
+                    <strong>{x.name}</strong>
+                    {x.transport && <Badge tone="blue">{x.transport}</Badge>}
+                    <p>
+                      {x.description ||
+                        (skill
+                          ? translate("工作区技能")
+                          : translate("配置已保存"))}
+                    </p>
+                    <small>
+                      {x.updated_at
+                        ? translate("更新于 {0}", [
+                            dateLabel(x.updated_at, true),
+                          ])
+                        : ""}
+                    </small>
+                  </span>
+                  <Icon name="right" />
+                </button>
+              ))}
             </div>
+            {!!library.data.length && !results.length && (
+              <p className="list-empty" role="status">
+                {translate("没有匹配结果")}
+              </p>
+            )}
             {!library.data.length && (
               <Empty
                 title={
@@ -580,6 +621,7 @@ function ToolForm({
     [busy, setBusy] = useState(false);
   return (
     <Modal
+      className="tool-editor"
       title={`${item ? translate("编辑") : translate("新建")}${skill ? translate("技能") : translate("MCP 服务")}`}
       onClose={onClose}
       wide
@@ -677,7 +719,13 @@ function ToolForm({
         )}
         <div className="modal-actions">
           <Button onClick={onClose}>{translate("取消")}</Button>
-          <Button type="submit" primary disabled={busy}>
+          <Button
+            type="submit"
+            primary
+            disabled={
+              busy || !name.trim() || !(skill ? content : config).trim()
+            }
+          >
             {busy ? translate("保存中…") : translate("保存")}
           </Button>
         </div>
@@ -834,6 +882,7 @@ function Automations({
     ctx,
     { autopilots: [], total: 0 },
   );
+  const [status, setStatus] = useState("");
   const [accountRevision, setAccountRevision] = useState(0);
   const [selected, setSelected] = useState(
       () =>
@@ -844,6 +893,13 @@ function Automations({
     [create, setCreate] = useState(
       () => new URLSearchParams(location.hash.split("?")[1]).get("new") === "1",
     );
+  const automations = query.data.autopilots.filter(
+    (a) =>
+      (!status || a.status === status) &&
+      `${a.title} ${a.description || ""} ${a.trigger_kinds?.join(" ") || ""}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
   return (
     <section
       className={`live-module-page ${asAccount ? "automation-account" : "workspace-page page-pad"}`}
@@ -868,61 +924,67 @@ function Automations({
                   : translate("工作区的自动化任务")}
               </p>
             </div>
-            <Button icon="plus" onClick={() => setCreate(true)}>
+            <Button primary icon="plus" onClick={() => setCreate(true)}>
               {translate("新建自动化")}
             </Button>
           </header>
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder={translate("搜索自动化…")}
-          />
+          <div className="catalog-controls">
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              placeholder={translate("搜索自动化…")}
+            />
+            <StatusFilter
+              items={query.data.autopilots}
+              value={status}
+              onChange={setStatus}
+            />
+          </div>
           <State
             loading={query.loading}
             error={query.error}
             retry={query.reload}
           >
             <div className="automation-live-list">
-              {query.data.autopilots
-                .filter((a) =>
-                  `${a.title} ${a.description}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
-                .map((a) => (
-                  <article className="live-automation-card" key={a.id}>
-                    <div className="flex">
-                      <Avatar icon="zap" color="peach" />
-                      <div className="grow">
-                        <h2>{a.title}</h2>
-                        <p>{a.description}</p>
-                      </div>
-                      <Badge tone={a.status === "active" ? "green" : "gray"}>
-                        {statusText[a.status] || a.status}
-                      </Badge>
+              {automations.map((a) => (
+                <article className="live-automation-card" key={a.id}>
+                  <div className="flex">
+                    <Avatar icon="zap" color="peach" />
+                    <div className="grow">
+                      <h2>{a.title}</h2>
+                      <p>{a.description}</p>
                     </div>
-                    <div className="automation-facts">
-                      <span>
-                        {translate("执行者：")}
-                        {ctx.agents.find((x) => x.id === a.assignee_id)?.name ||
-                          translate("小队 / 智能体")}
-                      </span>
-                      <span>
-                        {translate("触发：")}
-                        {a.trigger_kinds?.join(" / ") ||
-                          translate("未配置触发器")}
-                      </span>
-                      <span>
-                        {translate("下次执行：")}
-                        {a.next_run_at ? dateLabel(a.next_run_at, true) : "—"}
-                      </span>
-                    </div>
-                    <Button onClick={() => setSelected(a.id)}>
-                      {translate("查看运行与配置")}
-                    </Button>
-                  </article>
-                ))}
+                    <Badge tone={a.status === "active" ? "green" : "gray"}>
+                      {statusText[a.status] || a.status}
+                    </Badge>
+                  </div>
+                  <div className="automation-facts">
+                    <span>
+                      {translate("执行者：")}
+                      {ctx.agents.find((x) => x.id === a.assignee_id)?.name ||
+                        translate("小队 / 智能体")}
+                    </span>
+                    <span>
+                      {translate("触发：")}
+                      {a.trigger_kinds?.join(" / ") ||
+                        translate("未配置触发器")}
+                    </span>
+                    <span>
+                      {translate("下次执行：")}
+                      {a.next_run_at ? dateLabel(a.next_run_at, true) : "—"}
+                    </span>
+                  </div>
+                  <Button onClick={() => setSelected(a.id)}>
+                    {translate("查看运行与配置")}
+                  </Button>
+                </article>
+              ))}
             </div>
+            {!!query.data.autopilots.length && !automations.length && (
+              <p className="list-empty" role="status">
+                {translate("没有匹配结果")}
+              </p>
+            )}
             {!query.data.autopilots.length && (
               <Empty
                 title={translate("还没有自动化")}
@@ -1020,6 +1082,7 @@ function AutomationDialog({
   }
   return (
     <Modal
+      className="automation-detail"
       title={detail.data?.autopilot.title || translate("自动化详情")}
       onClose={onClose}
       wide
@@ -1332,38 +1395,121 @@ function RuntimeModule({
   tab?: string;
 }) {
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [expanded, setExpanded] = usePreference<Record<string, boolean>>(
+    ctx,
+    "runtime-machines",
+    {},
+  );
+  const [filtered, setFiltered] = useState<Record<string, boolean>>({});
+  const machines = runtimeMachines(ctx.runtimes);
+  const visible = filterMachines(machines, search, status);
+  const filtering = Boolean(search.trim() || status);
+  const open = filtering ? filtered : expanded;
+  const save = filtering ? setFiltered : setExpanded;
+  const isOpen = (machine: (typeof machines)[number]) =>
+    open[machine.key] ??
+    (filtering ||
+      machines.length === 1 ||
+      machine.runtimes.some((r) => r.id === id));
+  const allOpen = visible.every(isOpen);
   const runtime = ctx.runtimes.find((r) => r.id === id);
   return (
     <>
       <aside className="secondary runtime-sidebar">
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder={translate("搜索运行时…")}
-        />
         <h2>
           {translate("运行时")}
           <small>{translate("只读")}</small>
         </h2>
-        {ctx.runtimes
-          .filter((r) =>
-            `${r.name} ${r.device_info}`
-              .toLowerCase()
-              .includes(search.toLowerCase()),
-          )
-          .map((r) => (
-            <button
-              className={`runtime-row ${id === r.id ? "active" : ""}`}
-              key={r.id}
-              onClick={() => ctx.go(`/runtimes/${r.id}`)}
-            >
-              <RuntimeProviderIcon provider={r.provider} small />
-              <span
-                className={`online ${r.status === "online" ? "" : "offline"}`}
-              />
-              <span>{r.custom_name || r.name}</span>
-            </button>
-          ))}
+        <SearchBox
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setFiltered({});
+          }}
+          placeholder={translate("搜索电脑或运行时…")}
+        />
+        <StatusFilter
+          items={ctx.runtimes}
+          value={status}
+          onChange={(value) => {
+            setStatus(value);
+            setFiltered({});
+          }}
+        />
+        {visible.length > 0 && (
+          <div className="machine-list-tools">
+            <span>
+              {translate("{0} 个分组 · {1} 个运行时", [
+                visible.length,
+                visible.reduce((n, machine) => n + machine.runtimes.length, 0),
+              ])}
+            </span>
+            {visible.length > 1 && (
+              <button
+                onClick={() => {
+                  const next = { ...open };
+                  for (const machine of visible) next[machine.key] = !allOpen;
+                  save(next);
+                }}
+              >
+                {allOpen ? translate("全部收起") : translate("全部展开")}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="sidebar-scroll runtime-machines">
+          {!visible.length && (
+            <p className="list-empty" role="status">
+              {translate("没有匹配结果")}
+            </p>
+          )}
+          {visible.map((machine) => {
+            const online = machine.runtimes.filter(
+              (r) => r.status === "online",
+            ).length;
+            const shown = isOpen(machine);
+            const selected = machine.runtimes.some((r) => r.id === id);
+            return (
+              <section className="runtime-machine" key={machine.key}>
+                <button
+                  className="machine-toggle"
+                  aria-expanded={shown}
+                  data-selected={selected}
+                  onClick={() => save({ ...open, [machine.key]: !shown })}
+                >
+                  <Icon name={shown ? "down" : "right"} size={16} />
+                  <Icon name="runtime" size={19} />
+                  <strong title={machine.name}>{machine.name}</strong>
+                  <span data-online={online > 0}>
+                    {translate("{0}/{1} 在线", [
+                      online,
+                      machine.runtimes.length,
+                    ])}
+                  </span>
+                </button>
+                {shown &&
+                  machine.runtimes.map((r) => (
+                    <button
+                      className={`runtime-row ${id === r.id ? "active" : ""}`}
+                      key={r.id}
+                      aria-current={id === r.id ? "page" : undefined}
+                      onClick={() => ctx.go(`/runtimes/${r.id}`)}
+                    >
+                      <RuntimeProviderIcon provider={r.provider} small />
+                      <span className="runtime-name">
+                        {r.custom_name || r.name}
+                        <small>{r.provider}</small>
+                      </span>
+                      <span className="agent-state" data-state={r.status}>
+                        {statusText[r.status] || r.status}
+                      </span>
+                    </button>
+                  ))}
+              </section>
+            );
+          })}
+        </div>
       </aside>
       <main
         id="main-content"
@@ -1464,11 +1610,22 @@ const totalTokens = (row: Usage) =>
   (row.output_tokens || 0) +
   (row.cache_read_tokens || 0) +
   (row.cache_write_tokens || 0);
-function Statistics({ ctx, runtime }: { ctx: AppContext; runtime?: string }) {
-  const [tokenUnit, setTokenUnit] = useState<TokenUnit>("auto");
-  const [preset, setPreset] = useState("30"),
-    [period, setPeriod] = useState("auto"),
-    [search, setSearch] = useState("");
+function Statistics({
+  ctx,
+  runtime,
+  filters,
+}: {
+  ctx: AppContext;
+  runtime?: string;
+  filters?: UsageFilterMemory;
+}) {
+  const initial = filters?.current;
+  const [tokenUnit, setTokenUnit] = useState<TokenUnit>(
+    initial?.tokenUnit ?? "auto",
+  );
+  const [preset, setPreset] = useState(initial?.preset ?? "30"),
+    [period, setPeriod] = useState(initial?.period ?? "auto"),
+    [search, setSearch] = useState(initial?.search ?? "");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [today, setToday] = useState(() => calendarDate(new Date(), timezone));
   useEffect(() => {
@@ -1478,8 +1635,21 @@ function Statistics({ ctx, runtime }: { ctx: AppContext; runtime?: string }) {
     );
     return () => clearInterval(timer);
   }, [timezone]);
-  const [customStart, setCustomStart] = useState(() => shiftDate(today, -29));
-  const [customEnd, setCustomEnd] = useState(today);
+  const [customStart, setCustomStart] = useState(
+    () => initial?.customStart ?? shiftDate(today, -29),
+  );
+  const [customEnd, setCustomEnd] = useState(initial?.customEnd ?? today);
+  useEffect(() => {
+    if (filters)
+      filters.current = {
+        tokenUnit,
+        preset,
+        period,
+        search,
+        customStart,
+        customEnd,
+      };
+  }, [filters, tokenUnit, preset, period, search, customStart, customEnd]);
   const range = usageRange(preset, today, customStart, customEnd);
   const hourlyEnd = range && range.days > 1 ? range.end : undefined;
   const requestedPeriod =
@@ -1847,6 +2017,9 @@ function Statistics({ ctx, runtime }: { ctx: AppContext; runtime?: string }) {
             query.reload();
           }}
         >
+          <div className="usage-period">
+            <Icon name="calendar" size={16} /> {range.start} — {range.end}
+          </div>
           <div className="usage-live-metrics">
             {[
               [
@@ -1870,9 +2043,8 @@ function Statistics({ ctx, runtime }: { ctx: AppContext; runtime?: string }) {
                 </strong>
                 <span>
                   {tokenUnit === "auto" && getLocale() === "zh-CN"
-                    ? `${formatTokenCount(Number(value), "chinese")} · `
-                    : ""}
-                  {range.start} — {range.end}
+                    ? formatTokenCount(Number(value), "chinese")
+                    : "Tokens"}
                 </span>
               </Card>
             ))}

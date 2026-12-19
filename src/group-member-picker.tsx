@@ -1,24 +1,28 @@
 import { t as translate } from "./i18n.ts";
 import { useEffect, useRef, useState } from "react";
-import type { Agent } from "./api";
 import { AgentAvatar } from "./agent-avatar";
+import { OrcaAvatar } from "./orca-identity";
 import { Button, Icon, IconButton, SearchBox } from "./ui";
 import {
   GROUP_MEMBER_LIMIT,
+  isOrcaMemberKey,
   searchGroupAgents,
   toggleGroupMember,
   type MemberSelection,
+  type GroupAgent,
 } from "./group-members";
 
 export function GroupMemberPicker({
   agents,
+  workspace,
   selection,
   busy,
   mobileOpen,
   onMobileOpen,
   onChange,
 }: {
-  agents: Agent[];
+  agents: GroupAgent[];
+  workspace?: string;
   selection: MemberSelection;
   busy: boolean;
   mobileOpen: boolean;
@@ -26,7 +30,10 @@ export function GroupMemberPicker({
   onChange: (selection: MemberSelection) => void;
 }) {
   const [search, setSearch] = useState("");
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [filter, setFilter] = useState<"all" | "multica" | "orca" | "selected">(
+    "all",
+  );
+  const selectedOnly = filter === "selected";
   const [detailID, setDetailID] = useState("");
   const picker = useRef<HTMLDivElement>(null);
   const entry = useRef<HTMLButtonElement>(null);
@@ -37,12 +44,34 @@ export function GroupMemberPicker({
     previouslyOpen.current = mobileOpen;
   }, [mobileOpen]);
   const { agentIDs, captainID } = selection;
-  const available = searchGroupAgents(agents, search);
+  const available = searchGroupAgents(
+    agents.filter((agent) => !agent.unavailable),
+    search,
+  ).filter((agent) =>
+    filter === "orca"
+      ? isOrcaMemberKey(agent.id)
+      : filter === "multica"
+        ? !isOrcaMemberKey(agent.id)
+        : true,
+  );
+  const hasOrca = agents.some(
+    (agent) => isOrcaMemberKey(agent.id) && !agent.unavailable,
+  );
   const detail = agents.find((agent) => agent.id === detailID);
   const name = (id: string) =>
     agents.find((agent) => agent.id === id)?.name ||
     translate("不可访问的成员");
   const toggle = (id: string) => onChange(toggleGroupMember(selection, id));
+  const avatar = (id: string, agent?: GroupAgent, small = false) =>
+    isOrcaMemberKey(id) ? (
+      <OrcaAvatar
+        name={agent?.name || name(id)}
+        bot={agent?.orca}
+        workspace={workspace || ""}
+      />
+    ) : (
+      <AgentAvatar agent={agent} agentID={id} size={small ? "small" : undefined} />
+    );
   return (
     <section
       className="group-member-section"
@@ -102,14 +131,30 @@ export function GroupMemberPicker({
             aria-label={translate("成员筛选")}
           >
             <button
-              aria-pressed={!selectedOnly}
-              onClick={() => setSelectedOnly(false)}
+              aria-pressed={filter === "all"}
+              onClick={() => setFilter("all")}
             >
               {translate("全部")}
             </button>
+            {hasOrca && (
+              <>
+                <button
+                  aria-pressed={filter === "multica"}
+                  onClick={() => setFilter("multica")}
+                >
+                  Multica
+                </button>
+                <button
+                  aria-pressed={filter === "orca"}
+                  onClick={() => setFilter("orca")}
+                >
+                  Orca Bot
+                </button>
+              </>
+            )}
             <button
               aria-pressed={selectedOnly}
-              onClick={() => setSelectedOnly(true)}
+              onClick={() => setFilter("selected")}
             >
               {translate("已选")}
               {agentIDs.length}
@@ -131,13 +176,18 @@ export function GroupMemberPicker({
                   key={agent.id}
                 >
                   <label className="group-agent-choice">
-                    <AgentAvatar agent={agent} />
+                    {avatar(agent.id, agent)}
                     <span className="group-agent-copy">
                       <strong title={agent.name}>{agent.name}</strong>
                       <small>
                         {[
-                          agent.model,
-                          agent.description || translate("暂无简介"),
+                          agent.model || (hasOrca ? "Multica" : ""),
+                          agent.status === "paused"
+                            ? translate("已暂停")
+                            : agent.description ||
+                              (isOrcaMemberKey(agent.id)
+                                ? ""
+                                : translate("暂无简介")),
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -197,8 +247,15 @@ export function GroupMemberPicker({
               .map((id) => (
                 <div className="group-roster-member" key={id}>
                   <div className="group-roster-identity">
-                    <AgentAvatar agentID={id} size="small" />
+                    {avatar(
+                      id,
+                      agents.find((agent) => agent.id === id),
+                      true,
+                    )}
                     <strong title={name(id)}>{name(id)}</strong>
+                    {agents.find((agent) => agent.id === id)?.unavailable && (
+                      <small>{translate("不可访问")}</small>
+                    )}
                     <IconButton
                       icon="x"
                       title={translate("移除{0}", [name(id)])}

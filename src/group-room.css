@@ -17,7 +17,6 @@
 .live-app .issue-group-room .chat-header > .avatar {
   width: 38px;
   height: 38px;
-  border-radius: var(--r-md);
 }
 .live-app .issue-group-room .chat-title h2 {
   font-size: 17px;
@@ -473,6 +472,14 @@
     max-width: 100%;
     white-space: nowrap;
   }
+  .group-record-popover {
+    right: -48px;
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+  .group-record-popover button {
+    min-height: 44px;
+  }
   .group-record-menu > summary > span {
     display: none;
   }
@@ -691,20 +698,6 @@
 .group-draft-quote > div {
   min-width: 0;
 }
-.group-quote-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: none;
-  border: 0;
-  color: var(--text);
-  font-size: 11px;
-  padding: 4px 0;
-  cursor: pointer;
-}
-.group-quote-action:hover {
-  color: var(--success);
-}
 .live-app .issue-group-room .pending-files {
   display: flex;
   gap: 10px;
@@ -833,7 +826,7 @@
   }
   .live-app
     .chat-main.issue-group-room
-    > .composer-wrap:has(.group-draft-quote, .pending-files) {
+    > .composer-wrap:has(.group-draft-quote, .bot-quote-card, .pending-files) {
     height: auto;
     flex-basis: auto;
   }
@@ -867,5 +860,15 @@
 @media (prefers-reduced-motion: reduce) {
   .group-reply-waiting > svg {
     animation: none;
+  }
+}
+
+@media (max-width: 430px) {
+  .live-app .issue-group-room .chat-header {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .live-app .issue-group-room .chat-header > .avatar {
+    display: none;
   }
 }

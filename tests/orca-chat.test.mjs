@@ -103,6 +103,7 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
     name: "Visible bot",
     agent: "codex",
     chatSessionId: "bot-allowed-home",
+    launch: { model: "agent-model", options: { effort: "high", extra: "private" } },
   };
   const hiddenBot = {
     id: "hidden",
@@ -126,6 +127,7 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
   const orca = new OrcaChat({
     grants: [
       { userId: "viewer", workspaceId: "granted", botIds: [bot.id] },
+      { userId: "owner", workspaceId: "granted", botIds: [bot.id], manageBotIds: [bot.id] },
       { userId: "viewer", workspaceId: "other", botIds: [hiddenBot.id] },
     ],
     async rpc(method, params) {
@@ -178,6 +180,15 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
                   blocks: [{ type: "text", text: "Legacy message" }],
                 },
               },
+              {
+                itemId: "bot-history-agent-mail",
+                body: {
+                  kind: "message",
+                  role: "user",
+                  from: "another-agent",
+                  blocks: [{ type: "text", text: "Sent by a different Agent" }],
+                },
+              },
             ],
             queuedMessages: [
               queueEntry,
@@ -217,6 +228,16 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
       avatar: null,
     },
   ]);
+  // Group settings use the same scoped management target without opening a DM.
+  const owner = orca.access("owner", "granted");
+  const [editable] = (await orca.catalog(owner)).bots;
+  assert.equal(editable.settingsKey, (await orca.botDirectory(owner)).bots[0].key);
+  assert.deepEqual(editable.defaults, { model: "agent-model", effort: "high" });
+  assert.match(editable.settingsKey, /^[a-f0-9]{32}$/);
+  await assert.rejects(
+    orca.handle(grant, "/bots/" + editable.settingsKey + "/bot-profile", "POST", { name: "Denied" }),
+    { status: 403 },
+  );
   const [conversation] = catalog.conversations;
   assert.equal(conversation.kind, "bot");
   assert.doesNotMatch(JSON.stringify(catalog), /bot-(allowed|hidden)-home/);
@@ -253,6 +274,8 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
   assert.equal(room.queuePaused, true);
   assert.equal(room.messages[0].createdAt, "2026-11-28T01:04:33.000Z");
   assert.equal(room.messages[1].createdAt, undefined);
+  assert.equal(room.messages[1].recallable, undefined);
+  assert.equal(room.messages[2].recallable, false);
   assert.equal(typeof room.goalRevision, "string");
   const goalEndpoint = endpoint + "/goal";
   const readGoal = () => orca.handle(grant, goalEndpoint, "GET", {});
@@ -577,12 +600,14 @@ test("Orca bot creation persists its receipt, grants only the creating scope, an
   ];
   const bots = [];
   let creates = 0;
+  let opens = 0;
   const paired = {
     close() {},
     async call(method, params) {
       if (method === "bots.list") return { botsEnabled: true, bots };
       if (method === "bots.agentChoices") return { agents: ["codex"] };
       if (method === "bots.chat.open") {
+        opens++;
         assert.equal(params.botId, bot.id);
         return { sessionId: bot.chatSessionId };
       }
@@ -617,7 +642,7 @@ test("Orca bot creation persists its receipt, grants only the creating scope, an
       null,
     );
   const input = {
-    requestId: "17b0c056-8744-4d55-8bf2-d4118af9d66a",
+    requestId: "dec00000-0000-4000-8000-000000000003",
     name: bot.name,
     purpose: "Review patches",
     instructions: "Cite file and line",
@@ -627,6 +652,24 @@ test("Orca bot creation persists its receipt, grants only the creating scope, an
   await assert.rejects(create({ ...input, agent: "unsupported" }), {
     status: 400,
   });
+  const manage = () =>
+    chat.handle(
+      chat.access(scope.userId, scope.workspaceId),
+      "/bots",
+      "POST",
+      input,
+    );
+  const created = await manage();
+  const directory = await chat.handle(
+    chat.access(scope.userId, scope.workspaceId),
+    "/bots",
+    "GET",
+    {},
+  );
+  assert.equal(created.key, directory.bots[0].key);
+  assert.equal(directory.bots[0].canManage, true);
+  assert.deepEqual(await manage(), created);
+  assert.equal(opens, 0);
   const result = await create(input);
   assert.equal(result.kind, "bot");
   assert.equal(creates, 1);
@@ -831,4 +874,87 @@ test("Codex goals use the native journal and fenced RPC, including unsupported a
   await chat.handle(grant, endpoint + "/archive", "POST", { archived: true });
   assert.deepEqual(await read(), { supported: true, goal: null });
   await assert.rejects(change({ kind: "set", objective: "Archived" }, 5), { code: "orca_archived" });
+});
+
+test("Orca directory manages scoped Bots without creating or depending on a chat", async (t) => {
+  const bot = {
+    id: "dec00000-0000-4000-8000-000000000006",
+    name: "Review",
+    agent: "codex",
+    folderWorkspaceId: "private-folder",
+  };
+  const chat = new OrcaChat({
+    grants: [
+      { ...scope, botIds: [bot.id], manageBotIds: [bot.id], createBots: true },
+      { ...scope, userId: "viewer", botIds: [bot.id] },
+      { ...scope, userId: "other" },
+    ],
+    async rpc(method) {
+      if (method === "status.get") return { runtimeId: "host" };
+      assert.equal(method, "agentSession.modelCatalog");
+      return { models: [{ id: "test-model" }] };
+    },
+    paired: {
+      close() {},
+      async call(method, params) {
+        if (method === "bots.list")
+          return {
+            botsEnabled: true,
+            bots: [bot, { id: "other", name: "Hidden" }],
+          };
+        if (method === "bots.agentChoices") return { agents: ["codex"] };
+        assert.equal(method, "bots.update");
+        assert.equal(params.botId, bot.id);
+        Object.assign(bot, params.updates);
+        return { bot };
+      },
+    },
+  });
+  t.after(() => chat.close());
+  const owner = chat.access(scope.userId, scope.workspaceId);
+  const viewer = chat.access("viewer", scope.workspaceId);
+  const other = chat.access("other", scope.workspaceId);
+  const list = (grant) => chat.handle(grant, "/bots", "GET", {});
+  const { bots, agents } = await list(owner);
+  assert.deepEqual(agents, ["codex"]);
+  assert.equal(bots.length, 1);
+  assert.equal(bots[0].canManage, true);
+  assert.equal(bots[0].folderWorkspaceId, undefined);
+  assert.deepEqual((await list(viewer)).agents, []);
+  assert.equal((await list(viewer)).bots[0].canManage, false);
+  const endpoint = "/bots/" + bots[0].key;
+  const profile = endpoint + "/bot-profile";
+  for (const grant of [viewer, other]) {
+    await assert.rejects(chat.handle(grant, profile, "GET", {}), {
+      status: 403,
+    });
+    await assert.rejects(
+      chat.handle(grant, profile, "POST", { name: "Denied" }),
+      { status: 403 },
+    );
+  }
+  await assert.rejects(chat.handle(owner, endpoint + "/send", "POST", {}), {
+    status: 404,
+  });
+  assert.equal(
+    (await chat.handle(owner, profile, "GET", {})).bot.name,
+    "Review",
+  );
+  const { models } = await chat.handle(
+    owner,
+    endpoint + "/bot-models",
+    "POST",
+    { agent: "codex" },
+  );
+  assert.equal(models[0].id, "test-model");
+  await chat.handle(owner, profile, "POST", { name: "Updated", paused: true });
+  bot.chatSessionId = request;
+  const updated = await list(owner);
+  assert.equal(updated.bots[0].key, bots[0].key);
+  assert.equal(updated.bots[0].chatSessionId, undefined);
+  assert.equal(updated.bots[0].paused, true);
+  assert.equal(
+    (await chat.handle(owner, profile, "GET", {})).bot.name,
+    "Updated",
+  );
 });

@@ -110,7 +110,7 @@ export function nativeFixture() {
       return send(
         res,
         200,
-        [
+        state.issueStatuses ?? [
           "backlog",
           "todo",
           "in_progress",

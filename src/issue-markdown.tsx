@@ -29,11 +29,13 @@ export function IssueMarkdown({
   attachments,
   ctx,
   onOpen,
+  separateAttachments = false,
 }: {
   text: string;
   attachments?: IssueAttachment[];
   ctx: { workspace: { id: string }; notify: (message: string) => void };
   onOpen: (id: string) => void;
+  separateAttachments?: boolean;
 }) {
   const files = new Map(attachments?.map((file) => [file.id, file]));
   const linkedFile = (url: unknown) => files.get(referenceID(url) || "");
@@ -64,6 +66,7 @@ export function IssueMarkdown({
         return containsAttachment || !!file;
       }
       visit(root);
+      if (separateAttachments) return;
       for (const file of files.values()) {
         if (shown.has(file.id)) continue;
         root.children.push({
@@ -112,7 +115,8 @@ export function IssueMarkdown({
           img: ({ node: _node, src, alt, ...props }) => {
             const file = linkedFile(src);
             if (file)
-              return previewKind(previewAttachment(file)) === "image"
+              return !separateAttachments &&
+                previewKind(previewAttachment(file)) === "image"
                 ? card(file, true)
                 : link(file, alt);
             return src ? (
