@@ -1,3 +1,4 @@
+import { fileStatOptions, isPrivateFile } from "./private-files.mjs";
 import {
   botIdentity,
   handleBotProfile,
@@ -437,11 +438,9 @@ export class OrcaChat {
         0o600,
       );
       try {
-        const info = fstatSync(fd);
+        const info = fstatSync(fd, fileStatOptions);
         if (
-          !info.isFile() ||
-          info.uid !== process.getuid?.() ||
-          info.mode & 0o077
+          !isPrivateFile(this.statePath, info)
         )
           throw Error("Orca state is not private");
       } finally {

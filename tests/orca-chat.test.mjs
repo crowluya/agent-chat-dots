@@ -364,7 +364,6 @@ test("Bot chats resolve only the granted bot's current Home and use Orca's nativ
 
 test("Orca scopes resources by workspace and local project, persists created sessions and fences cancellation to the active turn", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "orca-chats-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
   const statePath = path.join(directory, "rooms.sqlite");
   let nativeSession,
     turnId = "active-turn-1",
@@ -470,6 +469,7 @@ test("Orca scopes resources by workspace and local project, persists created ses
   orca.close();
   orca = new OrcaChat({ rpc, statePath, grants: [scope] });
   t.after(() => orca.close());
+  t.after(() => rm(directory, { recursive: true, force: true }));
   assert.deepEqual(await orca.createDirect(grant, input), room);
   assert.equal(created, 1);
   await assert.rejects(
@@ -529,10 +529,12 @@ test("Orca scopes resources by workspace and local project, persists created ses
 
 test(
   "Orca transport talks only to a private same-user socket and marks a sent drop as uncertain",
-  { skip: process.platform === "win32" },
   async (t) => {
     const directory = await mkdtemp(path.join(tmpdir(), "orca-rpc-"));
-    const endpoint = path.join(directory, "socket");
+    const windows = process.platform === "win32";
+    const endpoint = windows
+      ? String.raw`\\.\pipe\orca-${process.pid}-fixt`
+      : path.join(directory, "socket");
     const metadata = path.join(directory, "runtime.json");
     let writes = 0;
     const server = createServer((socket) => {
@@ -562,7 +564,8 @@ test(
       JSON.stringify({
         authToken: "token-for-fixture",
         runtimeId: "fixture",
-        transports: [{ kind: "unix", endpoint }],
+        pid: process.pid,
+        transports: [{ kind: windows ? "named-pipe" : "unix", endpoint }],
       }),
       { mode: 0o600 },
     );
@@ -572,19 +575,25 @@ test(
       status: 503,
       outcome: "uncertain",
     });
-    await chmod(directory, 0o755);
+    if (windows) {
+      await writeFile(metadata, JSON.stringify({
+        authToken: "token-for-fixture",
+        runtimeId: "fixture",
+        pid: process.pid + 1,
+        transports: [{ kind: "named-pipe", endpoint }],
+      }));
+    } else await chmod(directory, 0o755);
     await assert.rejects(rpc("status.get"), {
       status: 503,
       outcome: "not_submitted",
     });
     assert.equal(writes, 2);
-    await chmod(directory, 0o700);
+    if (!windows) await chmod(directory, 0o700);
   },
 );
 
 test("Orca bot creation persists its receipt, grants only the creating scope, and never retries an unknown native mutation", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "orca-bot-create-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const statePath = path.join(dir, "bots.sqlite");
   const bot = {
     id: "11111111-20ea-4cac-b381-d37d6ab22222",
@@ -633,6 +642,7 @@ test("Orca bot creation persists its receipt, grants only the creating scope, an
     });
   let chat = make();
   t.after(() => chat.close());
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const create = (input, user = scope.userId) =>
     chat.handle(
       chat.access(user, scope.workspaceId),

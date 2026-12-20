@@ -37,7 +37,17 @@ node --env-file=.env server/index.mjs
 - TLS 请交给 Tailscale Serve 或反向代理。启用 `APP_SECURE_COOKIES=true`，需要固定入口时设置 `APP_HTTPS_ORIGIN`。代理保留外部 Host、维持同源、支持 WebSocket Upgrade，并关闭 SSE 的缓存和响应缓冲，包括 `/app/events` 和 `/app/orca/*/events`。配置改动后重新做一次登录和流式回复验收。
 - 原生安装创建独立的数据目录。macOS 使用 `~/Library/Application Support/Agent Chat Sol/data`，Linux 使用 `${XDG_DATA_HOME}/agent-chat-sol/data`（默认 `~/.local/share/agent-chat-sol/data`），Windows 使用 `%LOCALAPPDATA%\Agent Chat Sol\data`。从源码直接启动时，macOS 和 Linux 沿用 `.local/app`。Windows 默认使用与原生安装相同的账号数据目录。
 - 数据目录由单个网关进程使用。配置、密钥、SQLite、会话和备份都应位于账号自己的私有存储。POSIX 目录和文件权限分别使用 `0700` 和 `0600`。Windows 使用 NTFS ACL，默认账号目录继承用户配置文件的 ACL。自定义数据目录和备份目录需要限制其他普通用户的读写。
-- 核心网页和网关独立启动。原生 Orca 配对目前按 macOS 集成配置。电脑文件直读依赖主机权限与 Python，Windows 运行网关时这条本机直读路径关闭。运行时额度和本机 CLI 集成按对应能力与授权提供。上游的独立部署由各自项目负责。
+- 核心网页和网关独立启动。Windows、Linux 和 macOS 均可连接同机 Orca。电脑文件直读依赖主机权限与 Python，Windows 运行网关时这条本机直读路径关闭。运行时额度和本机 CLI 集成按对应能力与授权提供。上游的独立部署由各自项目负责。
+
+## Orca
+
+1. 在运行 Dots 的账号下启动 Orca。按 [README 的示例](../README.md#orca-单聊和-bot-群聊) 准备授权文件。自定义安装目录时，`metadataFile` 指向实际的 `orca-runtime.json`，不要复制其中的临时凭据。
+2. 如需 Bot 或原生流式更新，在配置中填入 `pairingFile` 的绝对路径。文件内只保存同一运行时的 runtime 配对链接，地址使用本机回环地址。不要提交到 Git，也不要写入日志。
+3. **Windows** 使用 NTFS 上的私有目录。授权、配对、运行时元数据以及 `APP_DATA_DIR` 内的 Orca 数据库只允许当前服务用户、SYSTEM 和本机 Administrators 访问。文件所有者需为服务用户或 Administrators。可在文件属性的「安全 → 高级」中核对继承权限。使用默认的 `npm ci` 安装，包括用于读取 ACL 的 `koffi`。缺少该组件时无法启用 Windows Orca。
+4. **Linux 和 macOS** 让文件归服务用户所有，文件权限设为 `0600`，私有目录设为 `0700`。Linux 服务若设置了不同的 `XDG_CONFIG_HOME`，请显式指定元数据路径。
+5. 设置 `APP_ORCA_CONFIG` 并重启 Dots。在授权工作区打开「新建 Orca 会话」，选择项目并发送测试消息，再测试 Bot 私聊和群聊里的 `@名字`。刷新页面，确认历史保留且没有重复回复。
+
+配对客户端由 [stablyai/orca v1.4.282](https://github.com/stablyai/orca/tree/v1.4.282) 的 Node 模块生成，保留上游 MIT 许可。维护者可运行 `node scripts/vendor-orca.mjs <干净的上游源码目录>` 重建。普通安装无需下载上游源码。
 
 ## 备份、升级与回滚
 

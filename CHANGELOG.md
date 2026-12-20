@@ -1,5 +1,11 @@
 # 变更日志
 
+## v0.2.1
+
+- Windows 自动发现 Orca 命名管道并校验 NTFS 访问权限。Linux 支持 XDG 配置目录和默认用户目录。
+- Windows、Linux 和 macOS 共用 Orca 的 Node 配对客户端，支持项目单聊、Bot 私聊、群聊和原生流式更新。保留已有的 `metadataFile` 与 `pairingFile` 配置。
+- Windows CI 新增 Orca 测试，覆盖管道连接、权限收紧和授权重载。
+
 ## v0.2.0
 
 Agent Chat Dots v0.2.0 支持在 Multica 协作群中与已授权的 Orca Bot 一起工作。可从引用卡片切换模型，在群内跟踪 Codex 目标，并在智能体页面管理 Bot。

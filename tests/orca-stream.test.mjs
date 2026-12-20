@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -298,9 +299,12 @@ test("Orca pairing must belong to the service account and point to a local runti
     );
   await write(offer);
   assert.equal((await readPairing(file)).endpoint, offer.endpoint + "/");
-  await chmod(file, 0o644);
+  const windows = process.platform === "win32";
+  if (windows) execFileSync("icacls.exe", [file, "/grant", "*S-1-1-0:R"]);
+  else await chmod(file, 0o644);
   await assert.rejects(readPairing(file), { code: "orca_pairing" });
-  await chmod(file, 0o600);
+  if (windows) execFileSync("icacls.exe", [file, "/remove:g", "*S-1-1-0"]);
+  else await chmod(file, 0o600);
   await write({ ...offer, endpoint: "ws://127.0.0.1.example.com:6770" });
   await assert.rejects(readPairing(file), { code: "orca_pairing" });
   await write({ ...offer, scope: "mobile" });

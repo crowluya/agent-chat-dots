@@ -2,7 +2,7 @@
 
 Agent Chat Dots 是 Agent Chat Sol 的公开源码版本，可在自己的电脑或服务器上运行。接入 Multica 后可以使用单聊、协作群、任务和附件。可选接入 Orca 的原生会话和 Bot，也可使用 Paperclip 管理事项。
 
-[GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [v0.2.0 源码下载](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.0) · [变更日志](CHANGELOG.md)
+[GitHub 仓库](https://github.com/crowluya/agent-chat-dots) · [v0.2.1 源码下载](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.1) · [变更日志](CHANGELOG.md)
 
 [Tailscale 部署](#通过-tailscale-部署) · [仅本机使用](#仅本机使用) · [功能截图](#功能截图) · [版本与升级](#版本与升级)
 
@@ -159,7 +159,7 @@ Sol 和 Dots 同机时，给两套服务分配不同的本机端口、Serve 入�
 
 ## 版本与升级
 
-[主分支](https://github.com/crowluya/agent-chat-dots/tree/main)提供最新公开源码、文档和截图。[v0.2.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.0) 提供本次发布的 ZIP 和 tar.gz 源码包。[v0.1.0](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.1.0) 仍可下载。GitHub 上的新提交需要在你的主机上拉取、构建并重新启动服务才会生效。
+[主分支](https://github.com/crowluya/agent-chat-dots/tree/main)提供最新公开源码、文档和截图。[v0.2.1](https://github.com/crowluya/agent-chat-dots/releases/tag/v0.2.1) 提供本次发布的 ZIP 和 tar.gz 源码包。[历史版本](https://github.com/crowluya/agent-chat-dots/releases) 仍可下载。GitHub 上的新提交需要在你的主机上拉取、构建并重新启动服务才会生效。
 
 从 Git 主分支以前台方式运行时，先停止旧进程。要保留会话和配置，按[备份步骤](docs/deployment.md#备份升级与回滚)保存原来的应用数据和配置，然后在代码目录更新。
 
@@ -189,7 +189,15 @@ Agent Chat Dots 代码采用 [MIT 许可证](LICENSE)。随项目分发的第三
 
 ## Orca 单聊和 Bot 群聊
 
-在运行 Orca 的同一台 Mac 上，以 Orca 所在的系统账号运行 Agent Chat Dots。设置 `APP_ORCA_CONFIG` 指向该服务账号拥有、权限为 `0600` 的 JSON 文件。文件格式如下，ID 可从 Multica 用户与工作区数据、`orca project list --environment local --json` 获取。
+在 Windows、Linux 或 macOS 上，使用同一个系统账号运行 Orca 与 Dots。先启动本机 Orca，再将 `APP_ORCA_CONFIG` 指向下面的授权 JSON，重启 Dots。用户和工作区 ID 来自 Multica，项目 ID 可用 `orca project list --environment local --json` 查询。若 Linux 安装的命令名为 `orca-ide`，请用该名称替换 `orca`。
+
+| 系统 | 默认运行时文件 | 连接方式 |
+| --- | --- | --- |
+| Windows | `%APPDATA%\Orca\orca-runtime.json` | 本机命名管道 |
+| Linux | `$XDG_CONFIG_HOME/orca/orca-runtime.json`，默认 `~/.config/orca/orca-runtime.json` | Unix 套接字 |
+| macOS | `~/Library/Application Support/Orca/orca-runtime.json` | Unix 套接字 |
+
+授权文件、配对文件和数据目录需要限制访问，具体步骤见[部署指南](docs/deployment.md#orca)。以下是示例，Windows 路径在 JSON 中可写成 `C:/Users/NAME/.config/dots/orca-pair.txt`。
 
 ```json
 {
@@ -206,13 +214,13 @@ Agent Chat Dots 代码采用 [MIT 许可证](LICENSE)。随项目分发的第三
 }
 ```
 
-每条授权允许该用户在指定 Multica 工作区使用列出的 Orca 项目及其本机工作区。服务从 Orca 的默认运行时元数据发现 Unix 套接字。自定义数据目录可通过可选的 `metadataFile` 指定对应文件的绝对路径。凭据由服务端从本机读取，应用数据目录需保留 `orca-chats.sqlite` 以恢复从网页新建的会话。
+每条授权允许该用户在指定 Multica 工作区使用列出的 Orca 项目及其本机工作区。自定义数据目录可通过可选的 `metadataFile` 指定对应文件的绝对路径。凭据由服务端从本机读取，应用数据目录需保留 `orca-chats.sqlite` 以恢复从网页新建的会话。
 
-已核对 macOS Orca 1.4.282、运行时协议 3。配置 `pairingFile` 后，单聊和 Bot 群聊使用 Orca 原生订阅增量更新。已授权的 Bot 可以加入群聊并通过 `@` 指定回复。群聊管理可调整群名、成员顺序和默认回复方式。Bot 接力和停止由 Orca 执行。从网页新建的 Orca 群会自动关联到创建者的授权记录。通过 `groupIds` 可以加入已有群，群的本机成员须全部在 `botIds` 内。可选的 `manageBotIds` 必须是 `botIds` 的子集，允许在对应 Bot 的私聊修改头像、名称、默认模型和推理强度、启用状态及本机 `SOUL.md`。
+已核对 macOS Orca 1.4.284 及 Windows、Linux Orca 1.4.315。配置 `pairingFile` 后，单聊和 Bot 群聊使用 Orca 原生订阅增量更新。已授权的 Bot 可以加入群聊并通过 `@` 指定回复。群聊管理可调整群名、成员顺序和默认回复方式。Bot 接力和停止由 Orca 执行。从网页新建的 Orca 群会自动关联到创建者的授权记录。通过 `groupIds` 可以加入已有群，群的本机成员须全部在 `botIds` 内。可选的 `manageBotIds` 必须是 `botIds` 的子集，允许在对应 Bot 的私聊修改头像、名称、默认模型和推理强度、启用状态及本机 `SOUL.md`。
 
 为指定用户和工作区配置 `createBots: true` 后，可在网页的「新建 Orca 会话」里创建 Orca 原生 Bot。角色模板预填可编辑的目标与工作设定，写入 Bot 的 `SOUL.md`。原生 Bot 会启动首次问候。网页将新 Bot 的访问和设置权限记录在同一用户及工作区的授权中。设定补全使用已有的 DeepSeek 补全配置，点击时只提交表单里的目标和设定。
 
-配对文件由服务账号拥有并设为 `0600`，只写入一个 Orca **runtime** 配对链接。配对链接包含凭据，服务端通过同一 Orca 运行时的 E2EE v2 通道使用它。地址使用 `127.0.0.1` 或 `::1`。运行时可通过 Orca 官方 `orca serve --bind 127.0.0.1 --pairing-address 127.0.0.1 --refuse-public --json` 固定在本机。桌面 Orca 的首次网络配对可能扩大监听范围。依赖 Mac 上 `/Applications/Orca.app` 自带的 E2EE v2 组件，更新 Orca 后需重新核对配对协议。代理须为 `/app/orca/*/events` 关闭响应缓冲。没有 `pairingFile` 时可继续使用 Unix 套接字的单聊和历史同步。
+配对文件中只写入一个 Orca **runtime** 配对链接。配对链接包含凭据，服务端通过同一 Orca 运行时的 E2EE v2 通道使用它。地址使用 `127.0.0.1` 或 `::1`。运行时可通过 Orca 官方 `orca serve --bind 127.0.0.1 --pairing-address 127.0.0.1 --refuse-public --json` 固定在本机。桌面 Orca 的首次网络配对可能扩大监听范围。Dots 使用随包提供的 [Orca Node 客户端](server/providers/orca/vendor/LICENSE) 进行配对。代理须为 `/app/orca/*/events` 关闭响应缓冲。未设置 `pairingFile` 时仍可通过本机管道或套接字使用项目单聊和历史同步。
 
 ### 在 Multica 协作群中使用 Orca Bot
 

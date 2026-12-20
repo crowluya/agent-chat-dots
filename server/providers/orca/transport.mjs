@@ -1,3 +1,4 @@
+import { fileStatOptions, isPrivateFile } from "./private-files.mjs";
 import { randomUUID } from "node:crypto";
 import { open, realpath, stat } from "node:fs/promises";
 import { createConnection } from "node:net";
@@ -24,25 +25,50 @@ function disconnected(outcome) {
   );
 }
 
+export function defaultMetadataFile(
+  platform = process.platform,
+  env = process.env,
+  home = homedir(),
+) {
+  const file = "orca-runtime.json";
+  if (platform === "win32")
+    return path.win32.join(
+      env.APPDATA || path.win32.join(home, "AppData", "Roaming"),
+      "Orca",
+      file,
+    );
+  if (platform === "darwin")
+    return path.posix.join(home, "Library/Application Support/Orca", file);
+  const config = path.posix.isAbsolute(env.XDG_CONFIG_HOME || "")
+    ? env.XDG_CONFIG_HOME
+    : path.posix.join(home, ".config");
+  return path.posix.join(config, "orca", file);
+}
+
+export function matchesLocalPipe(endpoint, pid, runtimeId) {
+  const suffix = runtimeId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 4) || "rt";
+  return (
+    Number.isSafeInteger(pid) &&
+    pid > 0 &&
+    endpoint === String.raw`\\.\pipe\orca-${pid}-${suffix}`
+  );
+}
+
 async function runtimeEndpoint(metadataFile) {
   const uid = process.getuid?.();
   const file = await open(metadataFile);
   let metadata;
   try {
-    const info = await file.stat();
-    if (
-      !info.isFile() ||
-      info.uid !== uid ||
-      info.mode & 0o077 ||
-      info.size > 16384
-    )
+    const info = await file.stat(fileStatOptions);
+    if (!isPrivateFile(metadataFile, info) || info.size > 16384)
       throw disconnected();
     metadata = JSON.parse(await file.readFile("utf8"));
   } finally {
     await file.close();
   }
+  const windows = process.platform === "win32";
   const endpoint = metadata.transports?.find(
-    (item) => item.kind === "unix",
+    (item) => item.kind === (windows ? "named-pipe" : "unix"),
   )?.endpoint;
   if (
     typeof endpoint !== "string" ||
@@ -52,6 +78,15 @@ async function runtimeEndpoint(metadataFile) {
     typeof metadata.runtimeId !== "string"
   )
     throw disconnected();
+  if (windows) {
+    if (!matchesLocalPipe(endpoint, metadata.pid, metadata.runtimeId))
+      throw disconnected();
+    return {
+      socket: endpoint,
+      authToken: metadata.authToken,
+      runtimeId: metadata.runtimeId,
+    };
+  }
   const socket = await realpath(endpoint);
   const [parent, target] = await Promise.all([
     stat(path.dirname(socket)),
@@ -71,12 +106,7 @@ async function runtimeEndpoint(metadataFile) {
   };
 }
 
-export function orcaTransport(
-  metadataFile = path.join(
-    homedir(),
-    "Library/Application Support/Orca/orca-runtime.json",
-  ),
-) {
+export function orcaTransport(metadataFile = defaultMetadataFile()) {
   return async (method, params, { mutation = false, timeout = 7000 } = {}) => {
     const endpoint = await runtimeEndpoint(metadataFile).catch(() => {
       throw disconnected();

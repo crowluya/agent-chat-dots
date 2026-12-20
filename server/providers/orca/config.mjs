@@ -1,3 +1,4 @@
+import { fileStatOptions, isPrivateFile } from "./private-files.mjs";
 import { OrcaPaired, readPairing } from "./paired.mjs";
 import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -18,17 +19,14 @@ function configReader(configPath) {
   return () => {
     const fd = openSync(configPath, "r");
     try {
-      const stat = fstatSync(fd);
-      if (
-        !stat.isFile() ||
-        stat.uid !== process.getuid?.() ||
-        stat.mode & 0o077 ||
-        stat.size > 65536
-      )
+      const stat = fstatSync(fd, fileStatOptions);
+      if (!isPrivateFile(configPath, stat) || stat.size > 65536)
         throw Error("unsafe config");
-      const next = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+      const next = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs ?? stat.mtimeMs}:${stat.ctimeNs ?? stat.ctimeMs}`;
       if (next === revision) return cached;
-      const config = JSON.parse(readFileSync(fd, "utf8"));
+      const config = JSON.parse(
+        readFileSync(fd, "utf8").replace(/^\uFEFF/, ""),
+      );
       validateConfig(config);
       revision = next;
       cached = config;
