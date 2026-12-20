@@ -1,6 +1,6 @@
 {
   "name": "agent-chat-sol",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -33,6 +33,7 @@
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
     "sharp": "0.35.5",
+    "tweetnacl": "1.0.3",
     "undici": "^7.30.3",
     "unified": "11.0.5",
     "ws": "8.23.1"
@@ -44,5 +45,8 @@
     "prettier": "^3.9.10",
     "typescript": "^5.9.3",
     "vite": "^7.1.12"
+  },
+  "optionalDependencies": {
+    "koffi": "3.5.1"
   }
 }

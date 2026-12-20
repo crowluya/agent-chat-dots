@@ -1,25 +1,13 @@
-// Loaded by Orca's Electron in Node mode so the connection uses Orca's v2 codec.
-const path = require("node:path");
-
-const archive = path.join(
-  path.dirname(process.execPath),
-  "../Resources/app.asar",
-);
-const remote = (name) =>
-  require(path.join(archive, "out/shared/remote-runtime", name));
+// Use Orca's MIT-licensed Node client on every platform, including headless hosts.
 const WebSocket = require("ws");
-const { NODE_PAIRED_E2EE_PRIMITIVES } = remote(
-  "e2ee/node/paired-e2ee-node-primitives",
-);
-const { createPairedE2EEClientHandshake } = remote(
-  "e2ee/paired-e2ee-client-handshake",
-);
-const { readSealedFrame, acceptSealedReady, openSealedText } = remote(
-  "remote-runtime-sealed-frame",
-);
-const { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } = remote(
-  "remote-runtime-memory-limits",
-);
+const {
+  NODE_PAIRED_E2EE_PRIMITIVES,
+  createPairedE2EEClientHandshake,
+  readSealedFrame,
+  acceptSealedReady,
+  openSealedText,
+  REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES,
+} = require("./vendor/orca-client.cjs");
 
 const capabilities = [
   "agent-session.structured.v1",

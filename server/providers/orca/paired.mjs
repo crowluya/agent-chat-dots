@@ -1,3 +1,4 @@
+import { fileStatOptions, isPrivateFile } from "./private-files.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { open } from "node:fs/promises";
@@ -7,7 +8,6 @@ import { OrcaError } from "./transport.mjs";
 const workerPath = fileURLToPath(
   new URL("./paired-worker.cjs", import.meta.url),
 );
-const defaultExecutable = "/Applications/Orca.app/Contents/MacOS/Orca";
 
 function unavailable(sent = false) {
   return new OrcaError(
@@ -21,13 +21,8 @@ function unavailable(sent = false) {
 export async function readPairing(filePath) {
   const file = await open(filePath);
   try {
-    const info = await file.stat();
-    if (
-      !info.isFile() ||
-      info.uid !== process.getuid?.() ||
-      info.mode & 0o077 ||
-      info.size > 16384
-    )
+    const info = await file.stat(fileStatOptions);
+    if (!isPrivateFile(filePath, info) || info.size > 16384)
       throw unavailable();
     const url = new URL((await file.readFile("utf8")).trim());
     if (url.protocol !== "orca:" || url.hostname !== "pair")
@@ -61,7 +56,7 @@ export async function readPairing(filePath) {
 }
 
 export class OrcaPaired {
-  constructor(connection, executable = defaultExecutable) {
+  constructor(connection, executable = process.execPath) {
     this.connection = connection;
     this.executable = executable;
     this.channels = new Map();
@@ -72,10 +67,13 @@ export class OrcaPaired {
     if (this.worker?.connected) return this.worker;
     const worker = spawn(this.executable, [workerPath], {
       env: {
-        ELECTRON_RUN_AS_NODE: "1",
+        ...(process.platform === "win32" && {
+          SystemRoot: process.env.SystemRoot,
+        }),
         PATH: process.env.PATH,
         LANG: process.env.LANG,
       },
+      windowsHide: true,
       stdio: ["ignore", "ignore", "ignore", "ipc"],
     });
     this.worker = worker;
