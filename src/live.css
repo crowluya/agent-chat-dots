@@ -2953,7 +2953,8 @@
 @media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .live-app.app-shell.module-chat {
     position: fixed;
-    inset: var(--app-viewport-top, 0px) 0 auto;
+    inset: var(--app-viewport-top, 0px) auto auto var(--chat-left, 0px);
+    width: var(--chat-width, 100%);
     height: var(--app-height, 100dvh);
   }
   .live-app.module-chat :is(.direct-chat-room, .issue-group-room) .group-rich-editor {

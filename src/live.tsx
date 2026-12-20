@@ -497,7 +497,19 @@ export function LiveApp() {
     let frame = 0;
     const update = () => {
       frame = 0;
-      const visible = viewport && viewport.scale === 1 && viewport.height > 0;
+      // A zoomed phone can pan in both axes. Keep chat controls inside
+      // the visible area, but allow native panning at high magnification.
+      const fitChat =
+        module === "chat" && viewport && viewport.width >= 300;
+      const visible =
+        viewport && viewport.height > 0 && (viewport.scale === 1 || fitChat);
+      if (visible && viewport.scale !== 1) {
+        root.style.setProperty("--chat-left", `${viewport.offsetLeft}px`);
+        root.style.setProperty("--chat-width", `${viewport.width}px`);
+      } else {
+        root.style.removeProperty("--chat-left");
+        root.style.removeProperty("--chat-width");
+      }
       const offset = visible ? Math.max(0, viewport.offsetTop) : 0;
       const top = Math.ceil(offset);
       const bottom = Math.floor(
@@ -525,9 +537,11 @@ export function LiveApp() {
       window.removeEventListener("pageshow", schedule);
       root.style.removeProperty("--app-viewport-top");
       root.style.removeProperty("--app-height");
+      root.style.removeProperty("--chat-left");
+      root.style.removeProperty("--chat-width");
       root.removeAttribute("data-compact-chat-viewport");
     };
-  }, []);
+  }, [module]);
   useEffect(() => {
     const h = () => setPath(location.hash.slice(1) || "/chat");
     window.addEventListener("hashchange", h);
