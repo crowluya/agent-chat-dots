@@ -1,3 +1,4 @@
+import { Target } from "lucide-react";
 import { BotQuoteCard } from "./orca-quote";
 import { orcaReplyText, quoteText } from "./messenger.ts";
 import { ForwardDraft, BubbleClock, MessageOptions, MessageTime } from "./chat-controls";
@@ -1487,6 +1488,7 @@ export function OrcaRoom({
   const visible = withOrcaSends(confirmed, unconfirmedOrcaSends(outbox, room));
   const gallery = visible.flatMap(entry => entry.files || []).filter(file => file.image && !file.localOnly);
   const writable = room && !archived && !archivePending && !edit && !submitting && !draft.requestId && !draft.messageId;
+  const goalLabel = t(draft.goalMode ? "退出目标模式" : "按目标推进工作");
   return (
     <div className="chat-layout">
       <section className="chat-main orca-room" aria-label="Orca">
@@ -1933,6 +1935,8 @@ export function OrcaRoom({
                 <button
                   type="button"
                   className="button orca-goal-toggle"
+                  aria-label={goalLabel}
+                  title={goalLabel}
                   aria-pressed={Boolean(draft.goalMode)}
                   disabled={
                     !!draft.quote ||
@@ -1951,7 +1955,8 @@ export function OrcaRoom({
                     setSendIssue("");
                   }}
                 >
-                  {t(draft.goalMode ? "退出目标模式" : "按目标推进工作")}
+                  <Target size={19} aria-hidden="true" />
+                  <span>{goalLabel}</span>
                 </button>
               ) : undefined
             }

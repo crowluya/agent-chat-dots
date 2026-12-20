@@ -303,7 +303,13 @@
   }
   .live-app
     .issue-group-room
-    .composer-wrap:has(.pending-files, .inline-error)
+    .composer-wrap:has(
+      .pending-files,
+      .inline-error,
+      .bot-quote-card,
+      .group-draft-quote,
+      .orca-goal-banner
+    )
     .composer {
     min-height: 120px;
     height: auto;

@@ -89,34 +89,6 @@
       width: 44px;
       height: 44px;
     }
-    & .chat-main .composer .composer-toolbar .composer-tools {
-      flex: 1;
-      justify-content: space-between;
-    }
-    &
-      .chat-main
-      .composer
-      .composer-toolbar
-      .composer-tools
-      > :is(.icon-button, details) {
-      flex: 1 0 32px;
-      max-width: 44px;
-      min-width: 0;
-    }
-    & .chat-main .composer .composer-toolbar .composer-tools > details summary {
-      width: 100%;
-    }
-    & .chat-main .composer .composer-toolbar .group-send-options > summary {
-      max-width: 90px;
-    }
-
-    & .issue-group-room .composer-toolbar {
-      flex-wrap: wrap;
-    }
-    & .issue-group-room .composer-tools {
-      flex-wrap: wrap;
-      gap: 0;
-    }
     & .chat-main .composer .group-rich-editor {
       padding-inline: 3px;
     }

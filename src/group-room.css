@@ -524,16 +524,23 @@
     right: calc(100% + 2px);
   }
   .group-message-details .group-message-details-panel,
+  .live-app .issue-group-room .group-emoji-grid,
   .live-app .issue-group-room .group-send-options-panel {
     position: fixed;
     left: 16px;
     right: 16px;
-    bottom: 160px;
+    bottom: calc(100dvh - var(--app-viewport-top, 0px) - var(--app-height, 100dvh) + 160px);
     top: auto;
     width: auto;
     max-width: none;
-    max-height: min(60dvh, calc(100dvh - 176px));
+    max-height: min(60dvh, calc(var(--app-height, 100dvh) - 176px));
     overflow: auto;
+  }
+  .live-app .issue-group-room .group-emoji-grid {
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin-inline: auto;
   }
   .live-app .issue-group-room .composer {
     padding: 6px 14px 10px;
@@ -870,5 +877,91 @@
   }
   .live-app .issue-group-room .chat-header > .avatar {
     display: none;
+  }
+}
+
+.group-composer-context {
+  display: contents;
+}
+.group-goal-action > svg {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* Keep the recipient and tools in one row even when the selected Bot
+     adds a goal action and the theme adds a photo shortcut. */
+  .live-app .issue-group-room .composer-toolbar {
+    min-width: 0;
+  }
+  .live-app .issue-group-room .composer-toolbar .composer-tools {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 0;
+    justify-content: space-between;
+  }
+  .live-app .issue-group-room .composer-toolbar .composer-tools > :is(.icon-button, .group-emoji-menu, .group-goal-action) {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .live-app .issue-group-room .group-emoji-menu > summary {
+    min-width: 0;
+    width: 100%;
+  }
+  .group-goal-action > span {
+    display: none;
+  }
+  .group-goal-action > svg {
+    display: block;
+    margin: auto;
+  }
+  .group-goal-action[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-radius: 12px;
+  }
+  .live-app .issue-group-room .group-send-options > summary {
+    max-width: clamp(78px, 100vw - 280px, 150px);
+    min-height: 40px;
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  .live-app .issue-group-room .group-send-options > summary svg {
+    flex: none;
+  }
+  :root[data-theme="wechat"] .live-app .issue-group-room .composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 5px;
+    min-height: 0;
+  }
+  :root[data-theme="wechat"] .live-app .issue-group-room .composer-toolbar {
+    grid-column: 1 / -1;
+  }
+  /* Extra quotes, goals and files may scroll without moving the editor
+     or the send button below the visible keyboard viewport. */
+  [data-compact-chat-viewport] .live-app.module-chat .chat-main.issue-group-room > .composer-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  [data-compact-chat-viewport] .issue-group-room .group-composer-context {
+    display: block;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  [data-compact-chat-viewport] .live-app .issue-group-room .composer {
+    flex: none;
+    min-height: 0;
+  }
+  [data-compact-chat-viewport] .live-app .issue-group-room .group-composer-context .bot-quote-card {
+    margin: 0;
+    padding-block: 0;
+  }
+  [data-compact-chat-viewport] .live-app .group-composer-context .bot-quote-options {
+    margin-top: 0;
   }
 }

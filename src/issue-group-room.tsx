@@ -1,3 +1,4 @@
+import { Target } from "lucide-react";
 import { useImperativeHandle, type Ref } from "react";
 import { ComposerMore, ForwardDraft, BubbleClock, MessageOptions, MessageTime } from "./chat-controls";
 import { useChatComposer } from "./use-chat-composer.ts";
@@ -515,6 +516,7 @@ export function IssueGroupRoom({
   const [goalBusy, setGoalBusy] = useState(false);
   const goalInFlight = useRef(false);
   const goalMode = goalModeFor === receiver;
+  const goalLabel = translate(goalMode ? "退出目标模式" : "按目标推进工作");
   const goalStorage = key + ":orca-goal";
   const [pendingGoal, setPendingGoal] = useState<GroupGoalRequest | null>(
     () => {
@@ -2112,143 +2114,147 @@ export function IssueGroupRoom({
             </div>
           ) : (
             <div className="composer-wrap">
-              {!composer.attempt && <ForwardDraft append={text => {
-                setDraft(old => old ? old + "\n" + text : text);
-                draftInput.current?.focus();
-              }} />}
-              {quote && quotedBot ? (
-                <BotQuoteCard
-                  bot={quotedBot}
-                  speaker={quote.speaker || quotedBot.name}
-                  text={quote.content || ""}
-                  files={quote.attachments?.map((file) => file.filename)}
-                  workspace={ws}
-                  onSettings={onQuoteSettings}
-                  onClear={() => setQuote(null)}
-                />
-              ) : quote && (
-                <div className="group-draft-quote">
-                  <div>
-                    <strong>
-                      {translate("引用 ·")}
-                      {quote.speaker || translate("群消息")}
-                    </strong>
-                    <span>
-                      {quote.unavailable ||
-                      (quote.automation_id &&
-                        !page?.automation_access?.[quote.automation_id])
-                        ? translate("引用消息已不可访问，请取消引用")
-                        : quote.content || translate("附件消息")}
-                    </span>
-                    {!!quote.attachments?.length && (
-                      <small>
-                        {quote.attachments.map((f) => f.filename).join("、")}
-                      </small>
-                    )}
+              <div className="group-composer-context">
+                {!composer.attempt && <ForwardDraft append={text => {
+                  setDraft(old => old ? old + "\n" + text : text);
+                  draftInput.current?.focus();
+                }} />}
+                {quote && quotedBot ? (
+                  <BotQuoteCard
+                    bot={quotedBot}
+                    speaker={quote.speaker || quotedBot.name}
+                    text={quote.content || ""}
+                    files={quote.attachments?.map((file) => file.filename)}
+                    workspace={ws}
+                    onSettings={onQuoteSettings}
+                    onClear={() => setQuote(null)}
+                  />
+                ) : quote && (
+                  <div className="group-draft-quote">
+                    <div>
+                      <strong>
+                        {translate("引用 ·")}
+                        {quote.speaker || translate("群消息")}
+                      </strong>
+                      <span>
+                        {quote.unavailable ||
+                        (quote.automation_id &&
+                          !page?.automation_access?.[quote.automation_id])
+                          ? translate("引用消息已不可访问，请取消引用")
+                          : quote.content || translate("附件消息")}
+                      </span>
+                      {!!quote.attachments?.length && (
+                        <small>
+                          {quote.attachments.map((f) => f.filename).join("、")}
+                        </small>
+                      )}
+                    </div>
+                    <IconButton
+                      icon="x"
+                      title={translate("取消引用")}
+                      onClick={() => setQuote(null)}
+                    />
                   </div>
-                  <IconButton
-                    icon="x"
-                    title={translate("取消引用")}
-                    onClick={() => setQuote(null)}
-                  />
-                </div>
-              )}
-              {!!files.length && (
-                <div className="pending-files">
-                  {files
-                    .filter((f) => !inlineImageIDs(draft).has(f.id))
-                    .map((f) => (
-                      <div className="group-pending-file" key={f.id}>
-                        <AttachmentCard
-                          file={f}
-                          ctx={ctx}
-                          onOpen={() => setPreviewFile(f)}
-                        />
-                        <button
-                          aria-label={translate("移除{0}", [f.filename])}
-                          disabled={!validated || !!busy}
-                          onClick={() => void removeFile(f).catch(() => {})}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              )}
-              {composer.error && (
-                <div className="connection-banner" role="alert">
-                  {composer.error}
-                </div>
-              )}
-              {goals
-                .filter((goal) => !goal.cleared)
-                .map((goal) => (
-                  <OrcaGoalBanner
-                    key={goal.agent_id}
-                    goal={goal}
-                    title={`${goal.bot_name} · ${translate("会话目标")}`}
-                    busy={goalBusy || !validated || waiting}
-                    onChange={(change) =>
-                      void requestGoal(goal.agent_id, change)
-                    }
-                    onEdit={() => startGoalDraft(goal.agent_id, goal.objective)}
-                    onStop={
-                      goal.running
-                        ? () =>
-                            void requestGoal(goal.agent_id, { kind: "stop" })
-                        : undefined
-                    }
-                  />
-                ))}
-              {pendingGoal && !goalBusy && (
-                <div className="unknown-send" role="alert">
-                  <strong>
-                    {translate("目标操作结果待确认，请同步状态后重试。")}
-                  </strong>
-                  <Button onClick={() => void refresh()}>
-                    {translate("刷新核对")}
-                  </Button>
-                  <Button
-                    disabled={!validated || waiting || !!busy}
-                    onClick={async () => {
-                      if (
-                        await requestGoal(
-                          pendingGoal.agent_id,
-                          pendingGoal.change,
-                          pendingGoal,
-                        )
-                      ) {
-                        setDraft("");
-                        setGoalModeFor("");
+                )}
+                {!!files.length && (
+                  <div className="pending-files">
+                    {files
+                      .filter((f) => !inlineImageIDs(draft).has(f.id))
+                      .map((f) => (
+                        <div className="group-pending-file" key={f.id}>
+                          <AttachmentCard
+                            file={f}
+                            ctx={ctx}
+                            onOpen={() => setPreviewFile(f)}
+                          />
+                          <button
+                            aria-label={translate("移除{0}", [f.filename])}
+                            disabled={!validated || !!busy}
+                            onClick={() => void removeFile(f).catch(() => {})}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+                {composer.error && (
+                  <div className="connection-banner" role="alert">
+                    {composer.error}
+                  </div>
+                )}
+                {goals
+                  .filter((goal) => !goal.cleared)
+                  .map((goal) => (
+                    <OrcaGoalBanner
+                      key={goal.agent_id}
+                      goal={goal}
+                      title={`${goal.bot_name} · ${translate("会话目标")}`}
+                      busy={goalBusy || !validated || waiting}
+                      onChange={(change) =>
+                        void requestGoal(goal.agent_id, change)
                       }
-                    }}
-                  >
-                    {translate("重试原目标")}
-                  </Button>
-                </div>
-              )}
-              {composer.attempt?.phase === "uncertain" && (
-                <div className="unknown-send" role="alert">
-                  <strong>{translate("发送结果待确认")}</strong>
-                  <span>{translate("请先核对历史，系统不会自动重发。")}</span>
-                  <Button onClick={() => void refresh()}>
-                    {translate("刷新核对")}
-                  </Button>
-                  <Button
-                    disabled={!validated || waiting || !!busy}
-                    onClick={() => void send(true)}
-                  >
-                    {translate("重试原消息")}
-                  </Button>
-                </div>
-              )}
+                      onEdit={() => startGoalDraft(goal.agent_id, goal.objective)}
+                      onStop={
+                        goal.running
+                          ? () =>
+                              void requestGoal(goal.agent_id, { kind: "stop" })
+                          : undefined
+                      }
+                    />
+                  ))}
+                {pendingGoal && !goalBusy && (
+                  <div className="unknown-send" role="alert">
+                    <strong>
+                      {translate("目标操作结果待确认，请同步状态后重试。")}
+                    </strong>
+                    <Button onClick={() => void refresh()}>
+                      {translate("刷新核对")}
+                    </Button>
+                    <Button
+                      disabled={!validated || waiting || !!busy}
+                      onClick={async () => {
+                        if (
+                          await requestGoal(
+                            pendingGoal.agent_id,
+                            pendingGoal.change,
+                            pendingGoal,
+                          )
+                        ) {
+                          setDraft("");
+                          setGoalModeFor("");
+                        }
+                      }}
+                    >
+                      {translate("重试原目标")}
+                    </Button>
+                  </div>
+                )}
+                {composer.attempt?.phase === "uncertain" && (
+                  <div className="unknown-send" role="alert">
+                    <strong>{translate("发送结果待确认")}</strong>
+                    <span>{translate("请先核对历史，系统不会自动重发。")}</span>
+                    <Button onClick={() => void refresh()}>
+                      {translate("刷新核对")}
+                    </Button>
+                    <Button
+                      disabled={!validated || waiting || !!busy}
+                      onClick={() => void send(true)}
+                    >
+                      {translate("重试原消息")}
+                    </Button>
+                  </div>
+                )}
+              </div>
               <div className="composer">
                 <div className="composer-toolbar">
                   <div className="composer-tools">
                     {(goalSupport === receiver || goalMode) && (
                       <button
                         type="button"
-                        className="text-button"
+                        className="text-button group-goal-action"
+                        aria-label={goalLabel}
+                        title={goalLabel}
                         aria-pressed={goalMode}
                         disabled={goalBusy || controlsLocked}
                         onClick={() =>
@@ -2257,9 +2263,8 @@ export function IssueGroupRoom({
                             : startGoalDraft(receiver)
                         }
                       >
-                        {translate(
-                          goalMode ? "退出目标模式" : "按目标推进工作",
-                        )}
+                        <Target size={19} aria-hidden="true" />
+                        <span>{goalLabel}</span>
                       </button>
                     )}
                     <details className="group-emoji-menu">

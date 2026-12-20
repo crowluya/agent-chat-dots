@@ -935,3 +935,47 @@
   outline: 2px solid var(--action-ink);
   outline-offset: -2px;
 }
+
+.orca-goal-toggle > svg {
+  display: none;
+}
+@media (max-width: 760px) {
+  /* Touch uses long press. Keep the keyboard-accessible action in bounds. */
+  .live-app .chat-main .messages .message-options {
+    right: 0;
+    left: auto;
+  }
+  .live-app .chat-main .messages :is(.mine, .orca-user) .message-options {
+    right: auto;
+    left: 0;
+  }
+  .live-app .orca-room > .chat-header {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .live-app .orca-room .orca-header-title h2 {
+    display: block;
+  }
+  .live-app .orca-room .orca-goal-toggle {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .orca-goal-toggle > svg {
+    display: block;
+  }
+  .orca-goal-toggle > span {
+    display: none;
+  }
+  .live-app .orca-composer-input > .orca-composer-toolbar > .orca-model-control {
+    flex: 0 1 auto;
+    max-width: min(11rem, 28vw);
+  }
+  [data-compact-chat-viewport] .live-app .orca-composer > :is(.orca-goal-banner, .bot-quote-card) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [data-compact-chat-viewport] .live-app .orca-composer > .orca-composer-input {
+    flex-shrink: 0;
+  }
+}
